@@ -3,7 +3,8 @@ const MAX_LIST_CHOICES = 10
 export function getListNumberedChoices(ctx, includePreviousAndNext = false) {
 	const result = []
 
-	if (ctx.config?.list === '' && includePreviousAndNext) {
+	// Whatever list the connection follows: Companion refuses a saved value that is no longer a choice
+	if (includePreviousAndNext) {
 		result.push({ id: 'Previous', label: 'Previous List' })
 		result.push({ id: 'Next', label: 'Next List' })
 	}

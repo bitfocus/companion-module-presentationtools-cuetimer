@@ -69,3 +69,11 @@ test('every action keeps the option id Key and the on/off/toggle choices', () =>
 		assert.equal(actions[id].options[0].useVariables, true)
 	}
 })
+
+test('"Activate list by number" offers Previous and Next whichever list the connection follows', () => {
+	for (const list of ['', '1', 'some-list-guid']) {
+		const actions = getActionDefinitions({ ...stub(['outputs', 'lists', 'links']), config: { list } })
+		const ids = actions.ActivateListByNumber.options[0].choices.map((choice) => choice.id)
+		assert.deepEqual(ids.slice(0, 3), ['Previous', 'Next', '1'], `List setting "${list}"`)
+	}
+})
