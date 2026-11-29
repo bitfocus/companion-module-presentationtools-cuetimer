@@ -157,7 +157,7 @@ When a list is connected, each section also has a pair of presets for every elig
 
 - **Name / Start** shows only the timer name, and starts that ID when pressed.
 - **Name / Cue**, in the Cue section, shows only the timer name, and cues that ID as the next timer when pressed.
-- **Duration**, immediately after the name button in each section, shows the timer duration and has no press action.
+- **Duration** shows the timer duration. Press it in the **Start** section to start that timer, or in the **Cue** section to set that timer as next.
 
 **Change the ID in one place:** choose **When placed → Linked** in the Presets tab, then drag any ID preset onto your page. Select the button and change **timer_id** under **Preset variables**, directly below Connection. There is no need to click **Edit** or open Local Variables. The button stays linked and can receive preset updates. The action, displayed name or duration, and background all follow that value. Each button has its own Timer ID; if you use a name/action button and a separate duration button, set the ID on each button. Numeric and text IDs (such as `A` or `Speaker A`) are supported.
 

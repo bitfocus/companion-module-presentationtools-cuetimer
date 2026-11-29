@@ -59,7 +59,7 @@ export function getTimerPresets(timers, mode = 'start') {
 		section: {
 			id: `${mode}-timer-with-id`,
 			name: `${actionLabel} timer with ID`,
-			description: `Use the generic preset to enter an ID manually, including offline. Below it, each assigned ID has a Name / ${actionLabel} button and a matching Duration button.`,
+			description: `Enter an ID manually, or choose a Name or Duration button for an assigned ID. Press any button in this section to ${cue ? 'set its timer as next' : 'start its timer'}.`,
 			definitions: groups,
 		},
 		presets,
@@ -73,7 +73,8 @@ function timerPreset(id, actionId, name, duration = false) {
 	return {
 		type: 'simple',
 		name,
-		notes: `Change timer_id under Preset variables on this linked button. Its ${duration ? 'duration and background' : 'action, name and background'} all follow that value. No need to click Edit. If you unlink or copy the button, change Timer ID in Local Variables instead.${duration ? ' This button has no press action.' : ''}`,
+		notes:
+			'Change timer_id under Preset variables on this linked button. The press action, displayed text and background all follow that ID. If you unlink or copy the button, change Timer ID in Local Variables.',
 		localVariables: [
 			{ variableType: 'simple', variableName: 'timer_id', headline: 'Timer ID — edit this value', startupValue: id },
 			{
@@ -91,7 +92,7 @@ function timerPreset(id, actionId, name, duration = false) {
 			bgcolor: 0,
 			alignment: 'center:center',
 		},
-		steps: [{ down: duration ? [] : [{ actionId, options: idOptions() }], up: [] }],
+		steps: [{ down: [{ actionId, options: idOptions() }], up: [] }],
 		feedbacks: [{ feedbackId: 'timerBackground', options: idOptions() }],
 	}
 }
