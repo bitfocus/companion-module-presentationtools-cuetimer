@@ -247,8 +247,9 @@ export class CueTimerConnection extends EventEmitter {
 			}
 		}
 		const request = httpGet(`${base}/`, { timeout: PROBE_TIMEOUT_MS, agent: false }, (response) => {
-			response.resume()
 			settle(response.headers[LEGACY_PORT_HEADER] === LEGACY_PORT_HEADER_VALUE)
+			// Only the header is needed: do not hold the socket for the rest of the answer
+			request.destroy()
 		})
 		request.on('timeout', () => request.destroy(new Error('timeout')))
 		request.on('error', () => settle(false))

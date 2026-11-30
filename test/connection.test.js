@@ -390,6 +390,43 @@ test('another server that answers 426 keeps the plain error', async () => {
 	port.close()
 })
 
+test('the question to the port lets go of its socket once the header is read', async () => {
+	// Some other server: it refuses the upgrade, and answers a page request with a body that never ends
+	const seen = { probes: 0, open: 0 }
+	const port = await tcpServer((socket) => {
+		let text = ''
+		socket.on('data', (chunk) => {
+			text += chunk
+			if (!text.includes('\r\n\r\n')) return
+			const probe = !text.startsWith('GET /socket.io/')
+			text = ''
+			if (!probe) {
+				socket.end('HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\nno\n')
+				return
+			}
+			seen.probes++
+			seen.open++
+			socket.write('HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n')
+			// Data keeps arriving, so the request's idle timeout never ends it
+			const timer = setInterval(() => socket.write('1\r\n.\r\n'), 100)
+			socket.on('close', () => {
+				clearInterval(timer)
+				seen.open--
+			})
+		})
+	})
+	const { c, statuses } = connection()
+	c.connect(port.base, { followActiveList: '1' })
+	try {
+		await until(() => seen.probes === 1)
+		await until(() => seen.open === 0)
+		assert.ok(!statuses.some(([, message]) => message === LEGACY_PORT_TEXT))
+	} finally {
+		c.destroy()
+		port.close()
+	}
+})
+
 test('a closed port keeps the plain error', async () => {
 	const closed = await tcpServer(() => {})
 	closed.close()
