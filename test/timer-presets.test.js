@@ -71,10 +71,10 @@ for (const { mode, label: actionLabel, actionId, command } of [
 					assert.equal(preset.style.text, `$(local:${display.variableName})`)
 					assert.equal(preset.feedbacks.length, 1) // No text override: custom labels stay editable.
 					assert.equal(preset.feedbacks[0].feedbackId, 'timerBackground')
-					if (duration) assert.deepEqual(preset.steps, [{ down: [], up: [] }])
-					else {
-						assert.equal(preset.steps[0].down[0].actionId, actionId)
-					}
+					assert.equal(preset.steps[0].down.length, 1)
+					const [press] = preset.steps[0].down
+					assert.equal(press.actionId, actionId)
+					assert.deepEqual(preset.steps[0].up, [])
 					// Companion resolves this expression before invoking callbacks. Verify every
 					// consumer shares it, then exercise callbacks with numeric, text and Unicode IDs.
 					const resolve = (entry, id) => {
@@ -90,14 +90,10 @@ for (const { mode, label: actionLabel, actionId, command } of [
 						assert.deepEqual(definitions.timerBackground.callback(resolve(preset.feedbacks[0], id)), {
 							bgcolor: timer.isActive ? 0xff0000 : timer.isNext ? 0x77bed2 : 0,
 						})
-						if (!duration)
-							assert.deepEqual(
-								buildEngineCommand(resolve(preset.steps[0].down[0], id), { snapshot: { timers }, capabilities }),
-								{
-									command,
-									data: { guid: timer.guid },
-								},
-							)
+						assert.deepEqual(buildEngineCommand(resolve(press, id), { snapshot: { timers }, capabilities }), {
+							command,
+							data: { guid: timer.guid },
+						})
 					}
 					assert.equal(
 						definitions[display.feedbackId].callback(resolve(display, 'not assigned')),
@@ -106,14 +102,7 @@ for (const { mode, label: actionLabel, actionId, command } of [
 					assert.deepEqual(definitions.timerBackground.callback(resolve(preset.feedbacks[0], 'not assigned')), {
 						bgcolor: 0,
 					})
-					if (!duration)
-						assert.equal(
-							buildEngineCommand(resolve(preset.steps[0].down[0], 'not assigned'), {
-								snapshot: { timers },
-								capabilities,
-							}),
-							null,
-						)
+					assert.equal(buildEngineCommand(resolve(press, 'not assigned'), { snapshot: { timers }, capabilities }), null)
 				}
 			}
 		}
