@@ -55,4 +55,25 @@ export const UpgradeScripts = [
 
 		return result
 	},
+
+	// The State option of Fullscreen was added in 2.1.0 without a script. A Fullscreen action saved
+	// by 2.0.x has no value for it, and Companion refuses an action with a missing dropdown value.
+	function fullscreen_state_option(context, props) {
+		const result = {
+			updatedConfig: null,
+			updatedActions: [],
+			updatedFeedbacks: [],
+		}
+
+		for (const action of props.actions) {
+			if (action.actionId !== 'Fullscreen') continue
+			action.options ??= {}
+			if (action.options.Key !== undefined) continue
+			// 2.0.x toggled the output
+			action.options.Key = { isExpression: false, value: 'toggle' }
+			result.updatedActions.push(action)
+		}
+
+		return result
+	},
 ]

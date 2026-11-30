@@ -91,6 +91,46 @@ test('ready only after ConnectResponse and the first snapshot; nothing is sent b
 	c.destroy()
 })
 
+test('a command pending when the connection closes is reported as not connected, not as a timeout', async () => {
+	let server
+	const e = engine()
+	// This engine never answers a command, so it is still pending when the socket closes
+	e.ns.removeAllListeners('connection')
+	e.ns.on('connection', (socket) => {
+		servers.push(socket)
+		server = socket
+		socket.on('message', () => {})
+		e.send(socket, 'ConnectResponse', { success: true, mode: 'desktop' })
+		e.send(socket, 'companionState', snapshot)
+	})
+	const { c } = connection()
+	c.connect(base, { scheduleKey: 'l1' })
+	await until(() => c.isReady)
+	const pending = c.sendCommand({ command: 'StartNext' })
+	await sleep(50)
+	const started = Date.now()
+	server.disconnect(true)
+	const result = await pending
+	assert.equal(result.success, false)
+	assert.equal(result.error, 'NOT_CONNECTED')
+	assert.ok(Date.now() - started < 2000, 'reported at once, not after the acknowledgement timeout')
+	c.destroy()
+})
+
+test('query fields named in redact are not written to the log', () => {
+	const lines = []
+	const c = new CueTimerConnection({
+		log: (level, message) => lines.push(message),
+		ioFactory: () => ({ on() {}, removeAllListeners() {}, disconnect() {}, io: { reconnection() {} } }),
+	})
+	c.connect('https://cloud.example', { scheduleKey: 'secret-list-id', name: 'Desk' }, { redact: ['scheduleKey'] })
+	c.connect('http://127.0.0.1:31609', { scheduleKey: 'list-guid', name: 'Desk' })
+	c.destroy()
+	const [cloud, app] = lines.filter((line) => line.startsWith('Connecting to'))
+	assert.ok(!cloud.includes('secret-list-id') && cloud.includes('(hidden)') && cloud.includes('Desk'))
+	assert.ok(app.includes('list-guid'), 'a list id on the LAN is not a credential and stays readable')
+})
+
 test('the handshake says what the client is: Companion, and the module version', async () => {
 	let auth
 	let query

@@ -1,6 +1,6 @@
 import { InstanceBase, InstanceStatus } from '@companion-module/base'
 import { getActionDefinitions } from './actions.js'
-import { cloudUrl, getConfigFields } from './config.js'
+import { DEFAULT_CLOUD_URL, cloudUrl, getConfigFields } from './config.js'
 import { CueTimerConnection } from './connection.js'
 import { buildEngineCommand, isPlaceholderList } from './engine-commands.js'
 import { getFeedbackDefinitions } from './feedbacks.js'
@@ -29,6 +29,9 @@ function blankVariableValues() {
 		scheduleOffsetStatus: '',
 		listName: '',
 		listNumber: '',
+		listGUID: '',
+		listDisplayLink: '',
+		listControlLink: '',
 	}
 }
 
@@ -65,6 +68,7 @@ export default class CueTimerInstance extends InstanceBase {
 		this.capabilities = capabilitiesForConfig(config)
 		this.lastStatus = null
 		this.lastTimerCollisionKey = undefined
+		this.lastSnapshotError = undefined
 
 		this.actions()
 		this.feedbacks()
@@ -84,7 +88,8 @@ export default class CueTimerInstance extends InstanceBase {
 			if (!listId) return { error: 'A cue list ID is required for CueTimer Cloud' }
 			// The Cloud endpoint is fixed; CUETIMER_CLOUD_URL (environment or .env file) overrides it for development.
 			const base = cloudUrl()
-			return { base, query: { scheduleKey: listId, name } }
+			// The cue list ID is all it takes to control the list: keep it out of the log
+			return { base, query: { scheduleKey: listId, name }, redact: ['scheduleKey'] }
 		}
 		const app = resolveAppTarget(config)
 		if (app.error) return { error: app.error }
@@ -120,11 +125,18 @@ export default class CueTimerInstance extends InstanceBase {
 			if (connection !== this.connection) return
 			try {
 				this.applyState(snapshot)
+				this.lastSnapshotError = undefined
 			} catch (e) {
-				this.log('debug', `Failed to apply a snapshot: ${e.message}`)
+				// Every snapshot would fail the same way: warn once per distinct message
+				if (e.message === this.lastSnapshotError) return
+				this.lastSnapshotError = e.message
+				this.log('warn', `CueTimer sent data this module version cannot read: ${e.message}`)
 			}
 		})
-		connection.connect(target.base, target.query)
+		if (this.config.mode === 'cloud' && target.base !== DEFAULT_CLOUD_URL) {
+			this.log('info', `CUETIMER_CLOUD_URL is set: connecting to ${target.base} instead of CueTimer Cloud`)
+		}
+		connection.connect(target.base, target.query, { redact: target.redact })
 	}
 
 	/** After a disconnect the feedbacks and variables must not keep showing the last live data */
@@ -141,7 +153,7 @@ export default class CueTimerInstance extends InstanceBase {
 			values[`timer_${base}_duration`] = ''
 		}
 		Object.assign(this, emptyState())
-		this.setVariableValues({ ...values, listGUID: '', listDisplayLink: '', listControlLink: '' })
+		this.setVariableValues(values)
 		this.presets()
 		this.checkFeedbacks(
 			'activeList',
@@ -335,9 +347,11 @@ export default class CueTimerInstance extends InstanceBase {
 			log: (level, message) => this.log(level, message),
 		})
 		if (!command) return
-		if (!this.connection) return
 		this.log('debug', `Sending ${command.command} ${JSON.stringify(command.data)}`)
-		const result = await this.connection.sendCommand(command)
+		// No connection exists while the settings are incomplete
+		const result = this.connection
+			? await this.connection.sendCommand(command)
+			: { success: false, error: 'NOT_CONNECTED', message: 'Not connected to CueTimer' }
 		if (!result.success) {
 			this.log(
 				'warn',

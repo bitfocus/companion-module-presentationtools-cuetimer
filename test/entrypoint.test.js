@@ -10,7 +10,7 @@ test('the entrypoint exports the instance class as default', () => {
 
 test('the entrypoint exports the upgrade scripts Companion reads', () => {
 	assert.ok(Array.isArray(UpgradeScripts))
-	assert.equal(UpgradeScripts.length, 3)
+	assert.equal(UpgradeScripts.length, 4)
 	assert.ok(UpgradeScripts.every((script) => typeof script === 'function'))
 })
 

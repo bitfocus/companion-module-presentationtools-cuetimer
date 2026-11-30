@@ -78,12 +78,17 @@ export class CueTimerConnection extends EventEmitter {
 		return super.emit(event, ...args)
 	}
 
-	/** `base` is `http://host:port` or the Cloud URL; `query` the handshake fields */
-	connect(base, query) {
+	/**
+	 * `base` is `http://host:port` or the Cloud URL; `query` the handshake fields.
+	 * `redact` names the query fields that must not appear in the log.
+	 */
+	connect(base, query, { redact = [] } = {}) {
 		this.disconnect()
 		this.base = String(base).replace(/\/+$/, '')
 		const url = `${this.base}/companion`
-		this.log('debug', `Connecting to ${url} (${JSON.stringify(query)})`)
+		const shown = { ...query }
+		for (const field of redact) if (field in shown) shown[field] = '(hidden)'
+		this.log('debug', `Connecting to ${url} (${JSON.stringify(shown)})`)
 		this.emit('status', 'connecting', 'Connecting')
 		const socket = this.ioFactory(url, {
 			auth: { apiVersion: COMPANION_API_VERSION, client: { ...CLIENT_IDENTITY } },
@@ -181,7 +186,8 @@ export class CueTimerConnection extends EventEmitter {
 			this.emit(
 				'status',
 				'connection_failure',
-				'CueTimer does not support the Companion API (needs CueTimer 5.x with the Companion API); use module version 2 for older versions',
+				'CueTimer does not support the Companion API (needs CueTimer 5.x with the Companion API); use module version 2 for older versions. ' +
+					'After updating CueTimer, save or re-enable this connection',
 			)
 			return
 		}
@@ -267,6 +273,14 @@ export class CueTimerConnection extends EventEmitter {
 			if (result && typeof result === 'object' && typeof result.success === 'boolean') return result
 			return { success: false, error: 'INVALID_ACK', message: 'CueTimer returned an invalid acknowledgement' }
 		} catch {
+			// Socket.IO rejects the pending command at once when the connection closes
+			if (!this.isReady) {
+				return {
+					success: false,
+					error: 'NOT_CONNECTED',
+					message: 'The connection to CueTimer was lost before it confirmed the command',
+				}
+			}
 			return { success: false, error: 'ACK_TIMEOUT', message: 'CueTimer did not acknowledge the command' }
 		}
 	}

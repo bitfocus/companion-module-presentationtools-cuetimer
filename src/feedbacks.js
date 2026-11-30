@@ -2,11 +2,23 @@ import { combineRgb } from '@companion-module/base'
 import { getListNumberedChoices } from './choices.js'
 import { BUTTON_STATES, TIMER_STATES, hexToRgb } from './utils.js'
 
+/**
+ * The timer with this visible ID: as typed, else trimmed as the ID actions trim it.
+ * Own keys only, so "constructor" is no timer.
+ */
+function timerById(ctx, rawId) {
+	const typed = String(rawId ?? '')
+	for (const id of [typed, typed.trim()]) {
+		if (id && Object.hasOwn(ctx.timers, id)) return ctx.timers[id]
+	}
+	return undefined
+}
+
 /** Display text for the ID presets; keep legacy variables and text feedbacks unchanged. */
 function timerDisplayValue(ctx, rawId, field) {
-	const id = String(rawId ?? '')
-	if (!id.trim()) return 'Set timer ID'
-	const timer = Object.hasOwn(ctx.timers, id) ? ctx.timers[id] : undefined
+	const id = String(rawId ?? '').trim()
+	if (!id) return 'Set timer ID'
+	const timer = timerById(ctx, rawId)
 	if (timer) {
 		const value = timer[field] ?? ''
 		return field === 'name' && !value.trim() ? 'Unnamed timer' : value
@@ -92,7 +104,7 @@ export function getFeedbackDefinitions(ctx) {
 			options: [idOption],
 			affectedProperties: ['text'],
 			callback: (feedback) => {
-				const timer = ctx.timers[feedback.options.Key]
+				const timer = timerById(ctx, feedback.options.Key)
 				return timer ? { text: timer.name } : {}
 			},
 		},
@@ -103,7 +115,7 @@ export function getFeedbackDefinitions(ctx) {
 			options: [idOption],
 			affectedProperties: ['text'],
 			callback: (feedback) => {
-				const timer = ctx.timers[feedback.options.Key]
+				const timer = timerById(ctx, feedback.options.Key)
 				return timer ? { text: timer.duration } : {}
 			},
 		},
@@ -114,7 +126,7 @@ export function getFeedbackDefinitions(ctx) {
 			options: [idOption],
 			affectedProperties: ['bgcolor'],
 			callback: (feedback) => {
-				const timer = ctx.timers[feedback.options.Key]
+				const timer = timerById(ctx, feedback.options.Key)
 				const rgb = timer ? hexToRgb(String(timer.bg).substr(1)) : null
 				return { bgcolor: rgb ? combineRgb(rgb.r, rgb.g, rgb.b) : combineRgb(0, 0, 0) }
 			},

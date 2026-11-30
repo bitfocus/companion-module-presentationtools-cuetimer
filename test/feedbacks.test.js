@@ -149,3 +149,27 @@ test('the timer state feedback is on only for the state CueTimer reports', () =>
 	assert.ok(checked.at(-1).includes('timerState'))
 	assert.equal(on('overtime'), false)
 })
+
+test('the ID feedbacks find a timer as the ID actions do: trimmed, and never an inherited key', () => {
+	const ctx = { ...emptyState(), snapshot: { timers: [{ visibleID: '1' }] } }
+	ctx.timers = { 1: { name: 'Opening', duration: '00:10:00', bg: '#ff0000' } }
+	const definitions = getFeedbackDefinitions(ctx)
+	const run = (feedbackId, id) => definitions[feedbackId].callback({ options: { Key: id } })
+	for (const id of ['1', '1 ', ' 1']) {
+		assert.equal(run('timerNameValue', id), 'Opening')
+		assert.equal(run('timerDurationValue', id), '00:10:00')
+		assert.deepEqual(run('timerName', id), { text: 'Opening' })
+		assert.deepEqual(run('timerDuration', id), { text: '00:10:00' })
+		assert.deepEqual(run('timerBackground', id), { bgcolor: 0xff0000 })
+	}
+	assert.equal(run('timerNameValue', ' 2 '), 'ID: 2\nNot found')
+	// An ID CueTimer itself reports with a space still matches when typed that way
+	ctx.timers['X '] = { name: 'Imported', duration: '00:01:00', bg: '#000000' }
+	assert.deepEqual(run('timerName', 'X '), { text: 'Imported' })
+	assert.equal(run('timerNameValue', 'X '), 'Imported')
+	for (const id of ['constructor', 'toString', '', undefined]) {
+		assert.deepEqual(run('timerName', id), {})
+		assert.deepEqual(run('timerDuration', id), {})
+		assert.deepEqual(run('timerBackground', id), { bgcolor: 0 })
+	}
+})

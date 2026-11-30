@@ -33,6 +33,9 @@ A CueTimer build from before this setting sends these times in the schedule time
 
 Connections created with module version 2 are converted automatically: the app mode with the same IP and list, on the LAN port.
 
+- The action "Initialize and start a new EndTime timer" of module version 2 is not part of version 3. A button that still has it shows an unknown action; remove it from the button.
+- To go back to module version 2 afterwards, set Target Port to CueTimer's Companion TCP port again (31601 by default): the conversion replaced it with the LAN port.
+
 ## Available actions
 
 - Start (fire the next timer)

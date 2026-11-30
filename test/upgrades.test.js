@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { UpgradeScripts } from '../src/upgrades.js'
 
-const [listNewConfigField, tcpToSocketIo, timeZoneConfigField] = UpgradeScripts
+const [listNewConfigField, tcpToSocketIo, timeZoneConfigField, fullscreenStateOption] = UpgradeScripts
 const context = { currentConfig: {} }
 const props = (config) => ({ config, secrets: null, actions: [], feedbacks: [] })
 
-test('the upgrade script list has the three scripts in order', () => {
-	assert.equal(UpgradeScripts.length, 3)
+test('the upgrade script list has the four scripts in order', () => {
+	assert.equal(UpgradeScripts.length, 4)
+	assert.equal(typeof fullscreenStateOption, 'function')
 	assert.equal(typeof listNewConfigField, 'function')
 	assert.equal(typeof tcpToSocketIo, 'function')
 	assert.equal(typeof timeZoneConfigField, 'function')
@@ -67,4 +68,36 @@ test('a connection saved before the Time zone setting gets the device zone; a ch
 	const chosen = { mode: 'app', timeZone: 'schedule' }
 	assert.equal(timeZoneConfigField(context, props(chosen)).updatedConfig, null)
 	assert.equal(chosen.timeZone, 'schedule')
+})
+
+test('a Fullscreen action saved by 2.0.x, without the State option, gets Toggle', () => {
+	const bare = { id: 'a1', controlId: 'c1', actionId: 'Fullscreen', options: {} }
+	const noOptions = { id: 'a2', controlId: 'c1', actionId: 'Fullscreen' }
+	const result = fullscreenStateOption(context, {
+		config: null,
+		secrets: null,
+		actions: [bare, noOptions],
+		feedbacks: [],
+	})
+	assert.deepEqual(result.updatedActions, [bare, noOptions])
+	assert.deepEqual(bare.options.Key, { isExpression: false, value: 'toggle' })
+	assert.deepEqual(noOptions.options.Key, { isExpression: false, value: 'toggle' })
+	assert.equal(result.updatedConfig, null)
+	assert.deepEqual(result.updatedFeedbacks, [])
+})
+
+test('a Fullscreen action with a State, and every other action, is left alone', () => {
+	const chosen = { id: 'a1', actionId: 'Fullscreen', options: { Key: { isExpression: false, value: 'off' } } }
+	const expression = { id: 'a2', actionId: 'Fullscreen', options: { Key: { isExpression: true, value: "'on'" } } }
+	const other = { id: 'a3', actionId: 'FireNext', options: {} }
+	const result = fullscreenStateOption(context, {
+		config: null,
+		secrets: null,
+		actions: [chosen, expression, other],
+		feedbacks: [],
+	})
+	assert.deepEqual(result.updatedActions, [])
+	assert.deepEqual(chosen.options.Key, { isExpression: false, value: 'off' })
+	assert.deepEqual(expression.options.Key, { isExpression: true, value: "'on'" })
+	assert.deepEqual(other.options, {})
 })
