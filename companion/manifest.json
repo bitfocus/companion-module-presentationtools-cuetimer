@@ -1,9 +1,11 @@
 {
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
 	"id": "presentationtools-cuetimer",
 	"name": "presentationtools-cuetimer",
 	"shortname": "cuetimer",
-	"description": "Module to control CueTimer",
-	"version": "2.2.2",
+	"description": "Control the CueTimer app or a CueTimer Cloud cue list",
+	"version": "0.0.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/bitfocus/companion-module-presentationtools-cuetimer.git",
 	"bugs": "https://github.com/bitfocus/companion-module-presentationtools-cuetimer/issues",
@@ -14,13 +16,20 @@
 		}
 	],
 	"legacyIds": [],
+	"bonjourQueries": {
+		"bonjourHost": {
+			"type": "cuetimer",
+			"protocol": "tcp",
+			"txt": { "txtvers": "1" }
+		}
+	},
 	"runtime": {
-		"type": "node18",
+		"type": "node26",
 		"api": "nodejs-ipc",
 		"apiVersion": "0.0.0",
-		"entrypoint": "../index.js"
+		"entrypoint": "../src/main.js"
 	},
 	"manufacturer": "PresentationTools",
-	"products": ["CueTimer"],
-	"keywords": ["Presentation", "Timer", "Software"]
+	"products": ["CueTimer", "CueTimer Cloud"],
+	"keywords": ["Presentation", "Timer", "Software", "Cloud"]
 }
