@@ -81,7 +81,7 @@ export function getActionDefinitions(ctx) {
 		InitEndTimeTimer: {
 			name: 'Initialize and start a new EndTime timer',
 			description: 'Replace the timers in this list with one running timer ending at the specified list-local time.',
-			options: [textOption('End time (HH:mm:ss)', '')],
+			options: [{ ...textOption('End time (HH:mm:ss or HH:mm)', ''), description: "In the list's time zone." }],
 			callback,
 		},
 	}
