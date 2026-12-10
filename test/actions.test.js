@@ -27,6 +27,7 @@ const SHARED = [
 	'AddXMinutes',
 	'SubXMinutes',
 	'InitList',
+	'InitEndTimeTimer',
 ]
 const OUTPUTS = [
 	'Fullscreen',
@@ -39,10 +40,9 @@ const OUTPUTS = [
 ]
 const LISTS = ['ActivateNextList', 'ActivatePreviousList', 'ActivateThisList', 'ActivateListByNumber']
 
-test('with the app every action of module 2.x exists, except the dead EndTime one', () => {
+test('with the app every action of module 2.x exists', () => {
 	const actions = getActionDefinitions(stub(['outputs', 'lists', 'links']))
 	assert.deepEqual(Object.keys(actions).sort(), [...SHARED, ...OUTPUTS, ...LISTS].sort())
-	assert.equal(actions.InitEndTimeTimer, undefined)
 })
 
 test('on the Cloud the output and list actions are left out', () => {
@@ -64,7 +64,14 @@ test('every action keeps the option id Key and the on/off/toggle choices', () =>
 		)
 		assert.equal(actions[id].options[0].id, 'Key')
 	}
-	for (const id of ['FireTimerWithID', 'CueTimerWithID', 'SetDuration', 'AddXMinutes', 'SubXMinutes']) {
+	for (const id of [
+		'FireTimerWithID',
+		'CueTimerWithID',
+		'SetDuration',
+		'InitEndTimeTimer',
+		'AddXMinutes',
+		'SubXMinutes',
+	]) {
 		assert.equal(actions[id].options[0].id, 'Key')
 		assert.equal(actions[id].options[0].useVariables, true)
 	}

@@ -89,6 +89,15 @@ export function buildEngineCommand(action, ctx) {
 		return { command, data: { enabled: !flags[flag] } }
 	}
 
+	if (id === 'InitEndTimeTimer') {
+		const endTime = String(options.Key ?? '').trim()
+		if (!/^(?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(endTime)) {
+			log('warn', 'Enter an end time as HH:mm:ss')
+			return null
+		}
+		return { command: id, data: { endTime } }
+	}
+
 	if (id === 'SetDuration') {
 		const durationMinutes = durationToMinutes(options.Key)
 		if (durationMinutes === null || durationMinutes < 0) {

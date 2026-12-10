@@ -26,6 +26,14 @@ const ctx = {
 const build = (actionId, options = {}, overrides = {}) =>
 	buildEngineCommand({ actionId, options }, { ...ctx, ...overrides })
 
+test('a saved EndTime action sends its time and rejects invalid clock values', () => {
+	assert.deepEqual(build('InitEndTimeTimer', { Key: '00:15:30' }), {
+		command: 'InitEndTimeTimer',
+		data: { endTime: '00:15:30' },
+	})
+	for (const Key of ['', '24:00:00', '12:60:00']) assert.equal(build('InitEndTimeTimer', { Key }), null)
+})
+
 test('plain actions map to the engine command names', () => {
 	assert.deepEqual(build('FireNext'), { command: 'StartNext', data: {} })
 	assert.deepEqual(build('CueNext'), { command: 'CueNext', data: {} })
