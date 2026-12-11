@@ -33,7 +33,7 @@ A CueTimer build from before this setting sends these times in the schedule time
 
 Connections created with module version 2 are converted automatically: the app mode with the same IP and list, on the LAN port.
 
-- The action "Initialize and start a new EndTime timer" of module version 2 is not part of version 3. A button that still has it shows an unknown action; remove it from the button.
+- **Initialize and start a new EndTime timer** keeps the original button setting. It replaces the timers in the selected list with one running timer that ends at the next occurrence of the entered time (`HH:mm:ss`, or `HH:mm` without seconds) in the list’s time zone. Requires a CueTimer engine with support for this command.
 - To go back to module version 2 afterwards, set Target Port to CueTimer's Companion TCP port again (31601 by default): the conversion replaced it with the LAN port.
 
 ## Available actions
@@ -55,6 +55,7 @@ Connections created with module version 2 are converted automatically: the app m
 - Start timer with ID / Cue timer with ID
 - Set duration
 - Initialize list
+- Initialize and start a new EndTime timer (end time as `HH:mm:ss` or `HH:mm`)
 
 Only with the CueTimer app (not on CueTimer Cloud):
 
@@ -63,7 +64,7 @@ Only with the CueTimer app (not on CueTimer Cloud):
 - Multitimer Preview, Multitimer Fullscreen (on / off / toggle), Multitimer NDI
 - Activate next list / Activate previous list / Activate this list / Activate list by number
 
-Text options (ID, duration, minutes) accept Companion variables such as `$(custom:duration)`, and can be switched to expression mode.
+Text options (ID, duration, minutes, end time) accept Companion variables such as `$(custom:duration)`, and can be switched to expression mode.
 
 Newly added **Start timer with ID** / **Cue Timer with ID** actions and all **ID timer** feedbacks start with an empty ID. Enter the timer ID yourself, or use a shared local variable in expression mode. Existing buttons retain their saved IDs. An action with an empty ID sends no timer command.
 
@@ -152,7 +153,7 @@ The original name and duration feedbacks replace the button text. **ID timer Nam
 
 ## Presets
 
-All actions, variables and feedbacks are available from the Presets tab, in the sections Commands, List control and Feedbacks. On CueTimer Cloud the output and list presets are not shown.
+Nearly all actions, variables and feedbacks are available from the Presets tab, in the sections Commands, List control and Feedbacks. **Initialize and start a new EndTime timer** and **Activate this list** have no preset: add them to a button as actions. On CueTimer Cloud the output and list presets are not shown.
 
 **Start timer with ID** and **Cue timer with ID** are always available, with both the CueTimer app and Cloud. Each section starts with a clearly marked generic preset: **Start with ID — enter ID manually** or **Cue with ID — enter ID manually**. These work as templates even while offline or before IDs have been assigned. They start with an empty ID and show **Set timer ID** until you enter one. Pressing them before entering an ID sends no timer command. Once configured, they show only the matching timer’s name, just like the list-generated Start/Cue buttons; the generic label stays in the preset browser.
 

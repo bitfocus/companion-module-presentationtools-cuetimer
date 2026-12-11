@@ -89,6 +89,17 @@ export function buildEngineCommand(action, ctx) {
 		return { command, data: { enabled: !flags[flag] } }
 	}
 
+	if (id === 'InitEndTimeTimer') {
+		// A time of day, with or without seconds: a button saved by module 2 may hold "18:30" or "7:0:0"
+		const parts = /^([01]?\d|2[0-3]):([0-5]?\d)(?::([0-5]?\d))?$/.exec(String(options.Key ?? '').trim())
+		if (!parts) {
+			log('warn', `${id}: "${options.Key}" is not HH:mm:ss or HH:mm`)
+			return null
+		}
+		const endTime = [parts[1], parts[2], parts[3] ?? '0'].map((part) => part.padStart(2, '0')).join(':')
+		return { command: id, data: { endTime } }
+	}
+
 	if (id === 'SetDuration') {
 		const durationMinutes = durationToMinutes(options.Key)
 		if (durationMinutes === null || durationMinutes < 0) {
