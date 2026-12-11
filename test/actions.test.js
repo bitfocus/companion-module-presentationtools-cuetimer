@@ -75,6 +75,8 @@ test('every action keeps the option id Key and the on/off/toggle choices', () =>
 		assert.equal(actions[id].options[0].id, 'Key')
 		assert.equal(actions[id].options[0].useVariables, true)
 	}
+	// The End Time variable follows the connection's Time zone setting; the entered time does not
+	assert.match(actions.InitEndTimeTimer.options[0].description, /list's time zone/)
 })
 
 test('"Activate list by number" offers Previous and Next whichever list the connection follows', () => {

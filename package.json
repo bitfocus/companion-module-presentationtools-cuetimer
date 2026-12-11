@@ -1,6 +1,6 @@
 {
 	"name": "presentationtools-cuetimer",
-	"version": "3.0.0",
+	"version": "3.0.1",
 	"main": "src/main.js",
 	"type": "module",
 	"prettier": "@companion-module/tools/.prettierrc.json",

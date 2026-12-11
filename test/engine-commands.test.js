@@ -34,6 +34,28 @@ test('a saved EndTime action sends its time and rejects invalid clock values', (
 	for (const Key of ['', '24:00:00', '12:60:00']) assert.equal(build('InitEndTimeTimer', { Key }), null)
 })
 
+test('an end time without seconds or with one-digit parts is sent as HH:mm:ss', () => {
+	// Module 2 sent the text as typed, and the app read all of these as a time of day
+	for (const [Key, endTime] of [
+		['18:30', '18:30:00'],
+		['9:05:00', '09:05:00'],
+		['7:0:0', '07:00:00'],
+		['18:5', '18:05:00'],
+		[' 18:30 ', '18:30:00'],
+		['23:59:59', '23:59:59'],
+	]) {
+		assert.deepEqual(build('InitEndTimeTimer', { Key }), { command: 'InitEndTimeTimer', data: { endTime } }, Key)
+	}
+})
+
+test('an end time that is not a time of day is refused, and the warning names the action and the value', () => {
+	for (const Key of ['18', '18:60', '24:00', '1.02:03:04', '0:0:0.250', '-18:30', '18:30:00:00']) {
+		logs.length = 0
+		assert.equal(build('InitEndTimeTimer', { Key }), null, Key)
+		assert.deepEqual(logs, [['warn', `InitEndTimeTimer: "${Key}" is not HH:mm:ss or HH:mm`]])
+	}
+})
+
 test('plain actions map to the engine command names', () => {
 	assert.deepEqual(build('FireNext'), { command: 'StartNext', data: {} })
 	assert.deepEqual(build('CueNext'), { command: 'CueNext', data: {} })
