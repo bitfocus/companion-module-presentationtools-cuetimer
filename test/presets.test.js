@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getActionDefinitions } from '../src/actions.js'
+import { deviceDefinitions } from '../src/devices.js'
 import { getFeedbackDefinitions } from '../src/feedbacks.js'
 import { getPresets } from '../src/presets.js'
 
@@ -15,6 +16,7 @@ const stub = {
 const actions = getActionDefinitions(stub)
 const feedbacks = getFeedbackDefinitions(stub)
 const { structure, presets } = getPresets('cuetimer')
+const legacyMonitors = ['FirstMobile', 'DisplayCount', 'LowestBattery', 'DeviceWarnings']
 
 test('on the Cloud the output and list presets are left out and no section is empty', () => {
 	const cloud = getPresets('cuetimer', [])
@@ -67,8 +69,8 @@ test('the structure references only existing presets, including offline ID group
 		}
 	}
 	for (const id of Object.keys(presets)) {
-		if (/^Device\d+$/.test(id)) {
-			assert.ok(!referenced.has(id), 'offline numbered presets must stay hidden')
+		if (/^Device\d+$/.test(id) || legacyMonitors.includes(id)) {
+			assert.ok(!referenced.has(id), `linked preset ${id} must stay hidden`)
 			continue
 		}
 		assert.ok(referenced.has(id), `preset ${id} is not in the structure`)
@@ -151,6 +153,21 @@ test('linked numbered monitors retain their definitions offline on desktop and C
 			assert.equal(panel.feedbackId, 'devicePanel')
 			assert.equal(panel.options.device, 'slot' + slot)
 			assert.ok(feedbacks.devicePanel.options[0].choices.some((c) => c.id === 'slot' + slot))
+		}
+	}
+})
+
+test('existing monitoring buttons retain their sources, feedbacks and variables on desktop and Cloud', () => {
+	const variables = deviceDefinitions()
+	for (const catalog of [presets, getPresets('cuetimer', []).presets]) {
+		for (const id of legacyMonitors) {
+			const preset = catalog[id]
+			assert.ok(preset, id)
+			assert.ok(preset.feedbacks.length > 0, id)
+			for (const { feedbackId } of preset.feedbacks) assert.ok(feedbacks[feedbackId], feedbackId)
+			for (const [, variable] of preset.style.text.matchAll(/\$\(cuetimer:([^)]+)\)/g)) {
+				assert.ok(variables[variable], variable)
+			}
 		}
 	}
 })

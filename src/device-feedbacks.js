@@ -1,3 +1,4 @@
+import { devicePanel as panel } from './device-panel.js'
 import {
 	availableDevices,
 	dropdown,
@@ -6,7 +7,6 @@ import {
 	selectDevice,
 	selectorFields,
 	typeChoices,
-	views,
 	viewChoices,
 } from './devices.js'
 
@@ -50,20 +50,6 @@ function condition(name, options, color, test) {
 		defaultStyle: { color: 0xffffff, bgcolor: color },
 		callback: ({ options }) => test(options),
 	}
-}
-
-function panel(row, selection) {
-	const title =
-		row.name || row.deviceId?.slice(0, 8) || (selection?.startsWith('slot') ? 'Device ' + selection.slice(4) : 'Device')
-	const style = (text, bgcolor) => ({ text, bgcolor, color: 0xffffff })
-	if (row.state === 'Conflict') return style('ID conflict\n' + (row.deviceId?.slice(0, 8) || title), red)
-	if (row.state !== 'Connected') return style(title + '\n' + row.state, row.state === 'Offline' ? red : neutral)
-	const charge = row.battery == null ? '' : row.battery + '%'
-	const view = row.view === 'stalled' ? 'Stalled' : views[row.view]
-	const detail = [row.power === 'external' ? 'AC' : '', view].filter(Boolean).join(' ')
-	const text = [title, charge, detail].filter(Boolean).join('\n')
-	if (row.view === 'stalled' || lowBattery(row, 9)) return style(text, red)
-	return style(text, lowBattery(row) ? amber : green)
 }
 
 export function deviceFeedbacks(ctx) {
@@ -143,7 +129,7 @@ export function deviceFeedbacks(ctx) {
 			type: 'advanced',
 			name: 'Available device by index',
 			options: [{ type: 'textinput', id: 'index', label: 'Device index (starting at 1)', default: '1' }],
-			affectedProperties: ['text', 'bgcolor', 'color'],
+			affectedProperties: ['text', 'bgcolor', 'color', 'png64'],
 			callback: ({ options }) => {
 				const index = Number(options.index)
 				if (!Number.isSafeInteger(index) || index < 1) return { text: 'Set index', bgcolor: neutral, color: 0xffffff }
@@ -161,7 +147,7 @@ export function deviceFeedbacks(ctx) {
 			type: 'advanced',
 			name: 'Device monitor by ID',
 			options: [{ type: 'textinput', id: 'id', label: 'Companion number (1–16)', default: '' }],
-			affectedProperties: ['text', 'bgcolor', 'color'],
+			affectedProperties: ['text', 'bgcolor', 'color', 'png64'],
 			callback: ({ options }) => {
 				const id = String(options.id ?? '').trim()
 				if (!/^([1-9]|1[0-6])$/.test(id))
@@ -174,7 +160,7 @@ export function deviceFeedbacks(ctx) {
 			type: 'advanced',
 			name: 'Device monitor button',
 			options: selector,
-			affectedProperties: ['text', 'bgcolor', 'color'],
+			affectedProperties: ['text', 'bgcolor', 'color', 'png64'],
 			callback: ({ options }) => panel(selected(options), options.device),
 		},
 	}
