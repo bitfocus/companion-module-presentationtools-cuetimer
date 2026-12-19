@@ -1,3 +1,4 @@
+import { deviceDefinitions } from './devices.js'
 import { sanitizeVariable } from '@companion-module/base'
 
 const VARIABLE_ID_REGEX = /^[a-zA-Z0-9-_.!]+$/
@@ -88,5 +89,5 @@ export function getVariableDefinitions(ctx) {
 		variables[`timer_${base}_duration`] = { name: `Timer with ID "${visibleId}" Duration` }
 	}
 
-	return { ...variables, ...getListVariableDefinitions(ctx.lists) }
+	return { ...variables, ...getListVariableDefinitions(ctx.lists), ...deviceDefinitions() }
 }

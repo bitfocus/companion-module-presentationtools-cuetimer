@@ -48,7 +48,7 @@ const BACKOFF_MAX_MS = 30000
  * One Socket.IO connection to the engine's `/companion` namespace.
  *
  * Events: `status(status, message)` with the strings ok | connecting | disconnected |
- * connection_failure | unknown_error, `connectResponse(data)`, `state(snapshot)`.
+ * connection_failure | unknown_error, `connectResponse(data)`, `state(snapshot)`, `devices(snapshot)`.
  * Socket.IO reconnects by itself after a dropped transport only; a refused handshake and
  * a disconnect by the server are retried here with a backoff, unless they are terminal.
  */
@@ -91,7 +91,7 @@ export class CueTimerConnection extends EventEmitter {
 		this.log('debug', `Connecting to ${url} (${JSON.stringify(shown)})`)
 		this.emit('status', 'connecting', 'Connecting')
 		const socket = this.ioFactory(url, {
-			auth: { apiVersion: COMPANION_API_VERSION, client: { ...CLIENT_IDENTITY } },
+			auth: { devices: 1, apiVersion: COMPANION_API_VERSION, client: { ...CLIENT_IDENTITY } },
 			query,
 			transports: ['websocket'],
 			forceNew: true,
@@ -163,6 +163,9 @@ export class CueTimerConnection extends EventEmitter {
 				this.startGuard()
 				return
 			}
+			case 'companionDevices':
+				if (this.ready && this.connectResponse?.success !== false) this.emit('devices', message.data)
+				return
 			case 'companionState':
 				// After a refused ConnectResponse the session is over; a snapshot still in flight is not live data
 				if (this.connectResponse?.success === false) return
