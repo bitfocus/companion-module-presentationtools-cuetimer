@@ -6,7 +6,7 @@ import { DEFAULT_CLOUD_URL, cloudUrl, getConfigFields } from './config.js'
 import { CueTimerConnection } from './connection.js'
 import { buildEngineCommand, isPlaceholderList } from './engine-commands.js'
 import { getFeedbackDefinitions } from './feedbacks.js'
-import { getPresets } from './presets.js'
+import { connectedDeviceSlots, getPresets } from './presets.js'
 import { getTimerPresetCatalog } from './timer-presets.js'
 import { capabilitiesForConfig, capabilitiesForMode, emptyState, mapState } from './state.js'
 import { resolveAppTarget } from './target.js'
@@ -258,7 +258,9 @@ export default class CueTimerInstance extends InstanceBase {
 
 	publishDevices(rows) {
 		if (JSON.stringify(this.devices) === JSON.stringify(rows)) return
+		const previousSlots = connectedDeviceSlots(this.devices)
 		this.devices = rows
+		if (previousSlots.join() !== connectedDeviceSlots(rows).join()) this.presets()
 		const choices = deviceChoices(rows)
 		if (JSON.stringify(choices) !== JSON.stringify(this.deviceChoices ?? [])) {
 			this.deviceChoices = choices
@@ -422,7 +424,7 @@ export default class CueTimerInstance extends InstanceBase {
 	}
 
 	presets() {
-		const { structure, presets } = getPresets(this.label, this.capabilities, this.snapshot?.timers)
+		const { structure, presets } = getPresets(this.label, this.capabilities, this.snapshot?.timers, this.devices)
 		this.setPresetDefinitions(structure, presets)
 	}
 

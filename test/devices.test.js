@@ -186,3 +186,52 @@ test('list changes, late snapshots, silent feeds and disconnects clear readings 
 	assert.equal(updates.device_2_status, 'Unknown')
 	assert.equal(feedback(inst, 'anyDisconnected'), false)
 })
+
+test('manual device ID follows a future registration without selecting an unrelated device', () => {
+	const monitor = (ctx, id) => feedback(ctx, 'devicePanelById', { id }).text
+	assert.equal(monitor(context(left), ''), 'Set device ID')
+	for (const id of [0, 17, '1.5', 'auto', left.deviceId]) assert.equal(monitor(context(left), id), 'Use ID 1–16')
+	assert.equal(monitor({}, '16'), 'Device 16\nUnknown')
+	assert.equal(monitor(context(left), 16), 'Device 16\nOffline')
+	assert.match(monitor(context({ ...right, slot: 16 }), ' 16 '), /^Right\n85%/)
+	assert.match(monitor(context(left, { ...right, slot: 1 }), 1), /ID conflict/)
+})
+
+test('device picker groups unique live registrations and ignores battery and name changes', () => {
+	const catalogs = []
+	const inst = Object.assign(Object.create(CueTimerInstance.prototype), {
+		feedbacks() {},
+		checkFeedbacks() {},
+		setVariableValues() {},
+		setPresetDefinitions(structure, presets) {
+			catalogs.push({ groups: structure.find((s) => s.id === 'devices').definitions, presets })
+		},
+	})
+	Object.defineProperty(inst, 'label', { value: 'cuetimer' })
+	inst.presets()
+	const { groups, presets } = catalogs[0]
+	assert.deepEqual(
+		groups.map((g) => g.id),
+		['device-manual-id', 'device-overview'],
+	)
+	const manual = presets[groups[0].presetId]
+	assert.equal(groups[0].templateVariableName, 'device_id')
+	assert.equal(manual.localVariables[0].variableName, 'device_id')
+	assert.deepEqual(manual.feedbacks[0].options.id, { isExpression: true, value: '$(local:device_id)' })
+	assert.deepEqual(manual.steps[0].down, [])
+	const publish = (...rows) => inst.publishDevices(context(...rows).devices)
+	const last = { ...left, slot: 16 }
+	publish(last, right)
+	assert.deepEqual(catalogs.at(-1).groups[1].presets, ['Device2', 'Device16'])
+	publish(right, { ...last, name: 'New name', battery: 50 })
+	assert.equal(catalogs.length, 2)
+	publish(last, { ...right, ageMs: 5000 })
+	assert.deepEqual(catalogs.at(-1).groups[1].presets, ['Device16'])
+	publish(last, { ...right, slot: 16 })
+	assert.deepEqual(catalogs.at(-1).groups, groups)
+	publish({ ...left, slot: undefined }, { ...right, disconnected: true })
+	assert.equal(catalogs.length, 4)
+	publish(left)
+	inst.clearDevices()
+	assert.deepEqual(catalogs.at(-1).groups, groups)
+})
