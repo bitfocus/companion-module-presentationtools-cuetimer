@@ -44,6 +44,39 @@ function feedback(ctx, key, options = {}) {
 	return definition.callback({ options: { ...defaults, ...options } })
 }
 
+function graphic(panel) {
+	assert.ok(panel.png64.startsWith('data:image/svg+xml;base64,'))
+	return Buffer.from(panel.png64.split(',')[1], 'base64').toString()
+}
+
+test('device panels keep name, stored number, mode and power separate', () => {
+	const panel = (overrides) => feedback(context({ ...right, ...overrides }), 'devicePanelByIndex', { index: 1 })
+	const control = panel({ status: 'control' })
+	assert.equal(control.text, '')
+	assert.match(graphic(control), />#2<.*>Right<.*>Control</s)
+	assert.doesNotMatch(graphic(control), /85%|>–</)
+	assert.match(graphic(panel({ power: 'external', battery: 0 })), />0% AC</)
+	assert.match(graphic(panel({ battery: 0 })), />0%</)
+	assert.doesNotMatch(graphic(panel({ slot: undefined })), />#2</)
+	for (const [status, label] of Object.entries({
+		inactive: 'None',
+		waiting: 'Waiting',
+		schedule: 'Schedule',
+		stalled: 'Stalled',
+		blackout: 'Blackout',
+		other: 'Unknown',
+	})) {
+		assert.ok(graphic(panel({ status })).includes('>' + label + '<'))
+	}
+	const solo = graphic(panel({ slot: undefined, name: 'Mortens phone', power: 'external', battery: 95 }))
+	assert.match(solo, /x="4" y="11"[^>]*>95% AC</)
+	assert.match(solo, /x="4" y="26"[^>]*>Mortens<.*x="4" y="38"[^>]*>phone</)
+	assert.match(graphic(panel({ slot: undefined, status: 'control' })), />–</)
+	assert.match(graphic(panel({ slot: 16, battery: 100 })), />#16<.*>100%</s)
+	assert.match(graphic(panel({ name: '<A&B>' })), /&lt;A&amp;B&gt;/)
+	assert.match(graphic(panel({ name: 'W'.repeat(50) })), /…</)
+})
+
 test('CueTimer owns all 16 slots, ignoring old connection assignments and row order', () => {
 	const third = { ...left, slot: 3, registeredName: 'Stage' }
 	const last = { ...right, slot: 16 }
@@ -56,7 +89,9 @@ test('CueTimer owns all 16 slots, ignoring old connection assignments and row or
 	assert.equal(first.device_16_battery, 85)
 	assert.equal(first.connected_displays, 2)
 	assert.equal(first.lowest_battery_device, 'Left')
-	assert.match(feedback(context(last), 'devicePanel', { device: 'slot16' }).text, /Right\n85%\nDisplay/)
+	const panel = feedback(context(last), 'devicePanel', { device: 'slot16' })
+	assert.match(graphic(panel), />Right</)
+	assert.match(graphic(panel), />#16<.*>85%<.*>Display</s)
 	assert.equal(feedback(context(last), 'deviceConnected', { device: right.deviceId }), true)
 	assert.equal(
 		getConfigFields(context()).some((o) => /^device/.test(o.id)),
@@ -127,7 +162,8 @@ test('no live power or warnings in Control, while stale, or on conflicting IDs',
 })
 
 test('battery boundaries, power suppression and independent render health', () => {
-	const color = (battery, power = 'battery') => feedback(context({ ...left, battery, power }), 'devicePanel').bgcolor
+	const color = (battery, power = 'battery') =>
+		graphic(feedback(context({ ...left, battery, power }), 'devicePanel')).match(/fill="(#[0-9a-f]+)"/)[1]
 	assert.equal(color(9), color(0))
 	assert.notEqual(color(9), color(10))
 	assert.equal(color(10), color(20))
@@ -189,13 +225,15 @@ test('list changes, late snapshots, silent feeds and disconnects clear readings 
 })
 
 test('manual device ID follows a future registration without selecting an unrelated device', () => {
-	const monitor = (ctx, id) => feedback(ctx, 'devicePanelById', { id }).text
-	assert.equal(monitor(context(left), ''), 'Set device ID')
-	for (const id of [0, 17, '1.5', 'auto', left.deviceId]) assert.equal(monitor(context(left), id), 'Use ID 1–16')
-	assert.equal(monitor({}, '16'), 'Device 16\nUnknown')
-	assert.equal(monitor(context(left), 16), 'Device 16\nOffline')
-	assert.match(monitor(context({ ...right, slot: 16 }), ' 16 '), /^Right\n85%/)
-	assert.match(monitor(context(left, { ...right, slot: 1 }), 1), /ID conflict/)
+	const monitor = (ctx, id) => feedback(ctx, 'devicePanelById', { id })
+	assert.equal(monitor(context(left), '').text, 'Set device ID')
+	for (const id of [0, 17, '1.5', 'auto', left.deviceId]) assert.equal(monitor(context(left), id).text, 'Use ID 1–16')
+	assert.match(graphic(monitor({}, '16')), />#16<.*>Unknown</s)
+	assert.match(graphic(monitor(context(left), 16)), />#16<.*>Offline</s)
+	const stored = monitor(context({ ...right, slot: 16 }), ' 16 ')
+	assert.match(graphic(stored), />Right</)
+	assert.match(graphic(stored), />85%</)
+	assert.match(graphic(monitor(context(left, { ...right, slot: 1 }), 1)), /ID conflict/)
 })
 
 test('device picker groups unique live registrations and ignores battery and name changes', () => {
@@ -213,7 +251,7 @@ test('device picker groups unique live registrations and ignores battery and nam
 	const { groups, presets } = catalogs[0]
 	assert.deepEqual(
 		groups.map((g) => g.id),
-		['available-devices', 'device-manual-id', 'device-overview'],
+		['available-devices', 'device-manual-id'],
 	)
 	const manual = presets[groups[1].presetId]
 	assert.equal(groups[1].templateVariableName, 'device_id')
@@ -253,12 +291,12 @@ test('available positions compact independently of stored numbers and include br
 	const before = context(browser, right, first)
 	const after = context(browser, right, { ...first, disconnected: true })
 	const at = (ctx, index) => feedback(ctx, 'devicePanelByIndex', { index })
-	assert.match(at(before, '1').text, /^Left/)
-	assert.equal(at(before, 2).text, at(after, 1).text)
-	assert.match(at(after, 2).text, /^Browser/)
+	assert.match(graphic(at(before, '1')), />Left</)
+	assert.deepEqual(at(before, 2), at(after, 1))
+	assert.match(graphic(at(after, 2)), />Browser</)
 	assert.equal(at(after, 3).text, 'Index 3\nEmpty')
 	assert.equal(at({}, 3).text, 'Index 3\nUnknown')
 	assert.equal(at(before, '').text, 'Set index')
 	assert.deepEqual(at(after, 1), feedback(after, 'devicePanelById', { id: 2 }))
-	assert.equal(at(before, 1).bgcolor, 0xb62832)
+	assert.match(graphic(at(before, 1)), /#ff797b/)
 })

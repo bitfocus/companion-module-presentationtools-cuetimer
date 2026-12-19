@@ -1039,7 +1039,7 @@ export function getPresets(instanceLabel, capabilities = ALL_CAPABILITIES, timer
 	const timerPresets = ['start', 'cue'].map((mode) => getTimerPresets(timers, mode))
 	structure.splice(1, 0, ...timerPresets.map(({ section }) => section))
 	const monitors = devicePresets(instanceLabel)
-	structure.push(deviceSection(devices, Object.keys(monitors)))
+	structure.push(deviceSection(devices))
 	return {
 		structure,
 		presets: Object.assign(
@@ -1172,7 +1172,7 @@ export function devicePresetKey(devices) {
 	return [availableDevices(devices).length, ...connectedDeviceSlots(devices)].join()
 }
 
-function deviceSection(devices, presetIds) {
+function deviceSection(devices) {
 	const positions = availableDevices(devices).map((_, i) => ({
 		name: 'Available device ' + (i + 1),
 		value: String(i + 1),
@@ -1202,12 +1202,6 @@ function deviceSection(devices, presetIds) {
 			],
 		},
 	]
-	definitions.push({
-		id: 'device-overview',
-		type: 'simple',
-		name: 'Monitoring and warnings',
-		presets: presetIds.filter((id) => id !== 'DeviceByIndex' && id !== 'DeviceById' && !/^Device\d+$/.test(id)),
-	})
 	return { id: 'devices', name: 'Connected devices', definitions }
 }
 
