@@ -1,0 +1,188 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import CueTimerInstance from '../src/main.js'
+import { deviceRows, deviceValues, selectDevice, deviceChoices } from '../src/devices.js'
+import { getFeedbackDefinitions } from '../src/feedbacks.js'
+import { emptyState } from '../src/state.js'
+import { getConfigFields } from '../src/config.js'
+
+const left = {
+	id: 'b',
+	slot: 1,
+	deviceId: '11111111-2222-4333-8444-555555555555',
+	kind: 'tablet',
+	name: 'Left',
+	battery: 9,
+	power: 'battery',
+	ageMs: 0,
+	disconnected: false,
+	status: 'timer',
+}
+const right = {
+	...left,
+	slot: 2,
+	id: 'a',
+	deviceId: 'AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE',
+	name: 'Right',
+	battery: 85,
+}
+const config = {
+	device1: left.deviceId,
+	device2: right.deviceId.toLowerCase(),
+	device3: 'auto',
+	device3Type: 'tablet',
+	device3View: 'timer',
+	device3Index: 1,
+}
+function context(...rows) {
+	const devices = deviceRows({ rows })
+	return { config, devices, deviceChoices: deviceChoices(devices) }
+}
+function feedback(ctx, key, options = {}) {
+	const definition = getFeedbackDefinitions(ctx)[key]
+	const defaults = Object.fromEntries(definition.options.map((o) => [o.id, o.default]))
+	return definition.callback({ options: { ...defaults, ...options } })
+}
+
+test('CueTimer owns all 16 slots, ignoring old connection assignments and row order', () => {
+	const third = { ...left, slot: 3, registeredName: 'Stage' }
+	const last = { ...right, slot: 16 }
+	const first = deviceValues(context(last, third))
+	assert.deepEqual(first, deviceValues(context(third, last)))
+	assert.equal(first.device_1_status, 'Offline')
+	assert.equal(first.device_2_name, '')
+	assert.equal(first.device_3_name, 'Stage')
+	assert.equal(first.device_16_battery, 85)
+	assert.equal(first.connected_displays, 2)
+	assert.equal(first.lowest_battery_device, 'Stage')
+	assert.match(feedback(context(last), 'devicePanel', { device: 'slot16' }).text, /Right\n85%\nDisplay/)
+	assert.equal(feedback(context(last), 'deviceConnected', { device: right.deviceId }), true)
+	assert.equal(
+		getConfigFields(context()).some((o) => /^device/.test(o.id)),
+		false,
+	)
+	const replacement = context({ ...right, slot: 3, registeredName: 'New stage' })
+	assert.equal(deviceValues(replacement).device_3_id, right.deviceId)
+	assert.equal(deviceValues(replacement).device_3_name, 'New stage')
+	assert.equal(deviceValues(context({ ...left, slot: undefined })).device_1_name, '')
+	assert.equal(deviceValues(context(third, { ...right, slot: 3 })).device_3_status, 'Conflict')
+	for (const change of [{ disconnected: true }, { ageMs: 5000 }, { kind: 'browser' }]) {
+		const values = deviceValues(context({ ...third, ...change }))
+		assert.equal(values.device_3_status, 'Offline')
+		for (const field of ['name', 'type', 'id', 'view', 'power', 'battery'])
+			assert.equal(values['device_3_' + field], '')
+	}
+})
+
+test('dynamic filters use live rows in ID order and never infer type from the name', () => {
+	const browser = {
+		...left,
+		id: '0',
+		deviceId: undefined,
+		name: 'iPad',
+		kind: 'browser',
+		battery: null,
+		power: 'unknown',
+	}
+	const phone = { ...browser, id: '1', kind: 'phone', status: 'control' }
+	const ctx = context(browser, phone, right, left)
+	assert.equal(selectDevice(ctx, { device: 'auto', deviceType: 'tablet', deviceIndex: 2 }).name, 'Right')
+	assert.equal(selectDevice(ctx, { device: 'auto', deviceType: 'mobile', deviceView: 'control' }).id, '1')
+	assert.equal(selectDevice(ctx, { device: 'auto', deviceType: 'browser' }).id, '0')
+	assert.equal(ctx.deviceChoices.length, 2)
+	assert.equal(feedback(ctx, 'deviceCount', { kind: 'displays', threshold: 3, comparison: '=' }), true)
+	assert.equal(deviceValues(ctx).connected_phones, 1)
+	assert.equal(feedback(ctx, 'deviceView', { device: 'slot1', view: 'timer' }), true)
+})
+
+test('no live power or warnings in Control, while stale, or on conflicting IDs', () => {
+	for (const [change, state] of [
+		[{ status: 'control' }, 'Connected'],
+		[{ ageMs: 5000 }, 'Offline'],
+		[{ ageMs: 10000 }, 'Offline'],
+		[{ disconnected: true }, 'Offline'],
+	]) {
+		const ctx = context({ ...left, ...change })
+		assert.equal(deviceValues(ctx).device_1_status, state)
+		assert.equal(deviceValues(ctx).device_1_power, '')
+		assert.equal(deviceValues(ctx).device_1_battery, '')
+		assert.equal(feedback(ctx, 'anyLowBattery'), false)
+		assert.equal(feedback(ctx, 'deviceBattery', { device: 'slot1', onBattery: false }), false)
+	}
+	const duplicate = context(left, { ...left, id: 'other', name: 'Other iPad' })
+	assert.equal(deviceValues(duplicate).device_1_status, 'Conflict')
+	assert.equal(deviceValues(duplicate).device_1_name, '')
+	assert.equal(feedback(duplicate, 'deviceConnected', { device: 'slot1' }), false)
+	assert.equal(feedback(duplicate, 'anyLowBattery'), false)
+	const resolved = context({ ...left, id: 'other', disconnected: true }, left)
+	assert.equal(deviceValues(resolved).device_1_status, 'Connected')
+	assert.equal(feedback(resolved, 'anyDisconnected'), false)
+	for (const flags of [{ backgrounded: true }, { backToLists: true }, {}]) {
+		assert.equal(
+			feedback(context({ ...left, disconnected: true, ...flags }), 'anyDisconnected'),
+			!Object.keys(flags).length,
+		)
+	}
+})
+
+test('battery boundaries, power suppression and independent render health', () => {
+	const color = (battery, power = 'battery') => feedback(context({ ...left, battery, power }), 'devicePanel').bgcolor
+	assert.equal(color(9), color(0))
+	assert.notEqual(color(9), color(10))
+	assert.equal(color(10), color(20))
+	assert.notEqual(color(20), color(21))
+	assert.equal(color(null), color(21))
+	assert.equal(color(9, 'external'), color(21))
+	const ctx = context({ ...left, battery: 0, status: 'stalled' })
+	assert.equal(deviceValues(ctx).lowest_battery, 0)
+	assert.equal(feedback(ctx, 'deviceBattery', { comparison: '<', threshold: 1 }), true)
+	assert.equal(feedback(ctx, 'devicePower', { power: 'battery' }), true)
+	assert.equal(feedback(ctx, 'deviceRender'), true)
+	assert.equal(feedback(ctx, 'anyRenderError'), true)
+	assert.equal(feedback(context({ ...left, status: 'schedule' }), 'deviceView', { view: 'schedule' }), true)
+})
+
+test('list changes, late snapshots, silent feeds and disconnects clear readings without false warnings', (t) => {
+	t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 })
+	const updates = {}
+	const inst = Object.assign(Object.create(CueTimerInstance.prototype), emptyState(), {
+		config,
+		log() {},
+		saveConfig() {},
+		checkFeedbacks() {},
+		feedbacks() {},
+		presets() {},
+		variables() {},
+		setVariableValues(data) {
+			Object.assign(updates, data)
+		},
+	})
+	inst.config = { list: 'pinned' }
+	inst.applyState({ list: { id: 'fallback' } })
+	inst.applyDevices({ listId: 'fallback', rows: [left] })
+	assert.equal(inst.devices == null, true)
+	inst.config = config
+	inst.applyState({ list: { id: 'A' } })
+	inst.applyDevices({ listId: 'A', rows: [{ ...left, listId: 'B' }] })
+	assert.equal(inst.devices == null, true)
+	inst.applyDevices({ listId: 'A', rows: [{ ...left, ageMs: 4000 }] })
+	assert.equal(updates.device_1_battery, 9)
+	t.mock.timers.tick(1000)
+	assert.equal(updates.device_1_status, 'Offline')
+	t.mock.timers.tick(4000)
+	assert.equal(updates.device_1_status, 'Unknown')
+	assert.equal(updates.connected_devices, '')
+	assert.equal(feedback(inst, 'deviceCount'), false)
+	inst.applyDevices({ listId: 'A', rows: [left] })
+	inst.applyState({ list: { id: 'B' } })
+	inst.applyDevices({ listId: 'A', rows: [left] })
+	assert.equal(updates.device_monitoring_available, 0)
+	assert.equal(updates.device_1_battery, '')
+	inst.applyDevices({ listId: 'B', rows: [] })
+	assert.equal(updates.device_1_status, 'Offline')
+	assert.equal(updates.connected_devices, 0)
+	inst.applyDevices({ listId: 'B', rows: [right] })
+	inst.resetLiveState()
+	assert.equal(updates.device_2_status, 'Unknown')
+	assert.equal(feedback(inst, 'anyDisconnected'), false)
+})

@@ -1,3 +1,4 @@
+import { deviceFeedbacks } from './device-feedbacks.js'
 import { combineRgb } from '@companion-module/base'
 import { getListNumberedChoices } from './choices.js'
 import { BUTTON_STATES, TIMER_STATES, hexToRgb } from './utils.js'
@@ -36,6 +37,7 @@ export function getFeedbackDefinitions(ctx) {
 	}
 
 	return {
+		...deviceFeedbacks(ctx),
 		timerNameValue: {
 			type: 'value',
 			name: 'ID timer Name value',

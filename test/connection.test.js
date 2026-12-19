@@ -145,7 +145,7 @@ test('the handshake says what the client is: Companion, and the module version',
 	await until(() => auth)
 	const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 	assert.match(version, /^\d+\.\d+\.\d+/)
-	assert.deepEqual(auth, { apiVersion: '1.0', client: { kind: 'companion', version } })
+	assert.deepEqual(auth, { devices: 1, apiVersion: '1.0', client: { kind: 'companion', version } })
 	assert.equal(query.name, 'Booth A', 'the configured name still travels in the query')
 	c.destroy()
 })
@@ -464,4 +464,20 @@ test('an answer that arrives after the port was corrected changes nothing', asyn
 	await sleep(900)
 	assert.ok(!removed.statuses.some(([, message]) => message === LEGACY_PORT_TEXT))
 	port.close()
+})
+
+test('the optional device stream cannot establish readiness or revive a refused Cloud session', () => {
+	const { c } = connection()
+	const packets = []
+	c.on('devices', (data) => packets.push(data))
+	const devices = { command: 'companionDevices', data: { listId: 'l1', rows: [] } }
+	c.handleMessage(devices)
+	assert.equal(c.ready, false)
+	c.handleMessage({ command: 'ConnectResponse', data: { success: true, mode: 'web' } })
+	c.handleMessage({ command: 'companionState', data: snapshot })
+	c.handleMessage(devices)
+	c.handleMessage({ command: 'ConnectResponse', data: { success: false, error: 'SERVER_DISCONNECTED' } })
+	c.handleMessage(devices)
+	assert.deepEqual(packets, [devices.data])
+	c.destroy()
 })

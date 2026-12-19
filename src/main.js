@@ -1,3 +1,5 @@
+import { deviceRows, deviceValues, deviceChoices } from './devices.js'
+import { deviceFeedbackIds } from './device-feedbacks.js'
 import { InstanceBase, InstanceStatus } from '@companion-module/base'
 import { getActionDefinitions } from './actions.js'
 import { DEFAULT_CLOUD_URL, cloudUrl, getConfigFields } from './config.js'
@@ -59,6 +61,9 @@ export default class CueTimerInstance extends InstanceBase {
 		this.log('debug', 'configUpdated')
 		const previousTarget = this.config?.mode !== 'cloud' ? resolveAppTarget(this.config).base : undefined
 		this.config = config
+		clearTimeout(this.deviceTimer)
+		this.devices = null
+		this.deviceChoices = []
 		const nextTarget = config.mode !== 'cloud' ? resolveAppTarget(config).base : undefined
 		if (!nextTarget || nextTarget !== previousTarget) this.updateConfigLists([])
 
@@ -74,7 +79,8 @@ export default class CueTimerInstance extends InstanceBase {
 		this.feedbacks()
 		this.presets()
 		this.variables()
-		this.setVariableValues(blankVariableValues())
+		this.setVariableValues({ ...blankVariableValues(), ...deviceValues(this) })
+		this.checkFeedbacks(...deviceFeedbackIds)
 
 		this.connect()
 	}
@@ -121,6 +127,9 @@ export default class CueTimerInstance extends InstanceBase {
 			if (connection !== this.connection) return
 			this.applyConnectResponse(data)
 		})
+		connection.on('devices', (data) => {
+			if (connection === this.connection) this.applyDevices(data)
+		})
 		connection.on('state', (snapshot) => {
 			if (connection !== this.connection) return
 			try {
@@ -141,6 +150,7 @@ export default class CueTimerInstance extends InstanceBase {
 
 	/** After a disconnect the feedbacks and variables must not keep showing the last live data */
 	resetLiveState() {
+		this.clearDevices()
 		if (!this.snapshot) return
 		const values = blankVariableValues()
 		for (let i = 0; i < this.lists.length; i++) {
@@ -216,6 +226,48 @@ export default class CueTimerInstance extends InstanceBase {
 		this.reportStatus(InstanceStatus.Ok)
 	}
 
+	// Device snapshots are separate from timer ticks. Never use a late
+	// packet on another list or treat a silent stream as zero devices.
+	applyDevices(data) {
+		const pinned = this.config.mode === 'cloud' ? this.config.listId?.trim() : this.config.list
+		if (pinned && !isPlaceholderList(pinned) && data?.listId !== pinned) return
+		if (!data?.listId || data.listId !== this.snapshot?.list?.id) return
+		clearTimeout(this.deviceTimer)
+		const received = Date.now()
+		const refresh = () => {
+			const elapsed = Math.max(0, Date.now() - received)
+			const rows = elapsed < 5000 ? deviceRows(data, elapsed) : null
+			this.publishDevices(rows)
+			if (!rows) return
+			let next = 5000 - elapsed
+			for (const row of data.rows) {
+				if (row.disconnected) continue
+				const age = row.ageMs + elapsed
+				if (age < 10000) next = Math.min(next, (age < 5000 ? 5000 : 10000) - age)
+			}
+			this.deviceTimer = setTimeout(refresh, Math.max(1, next))
+			this.deviceTimer.unref()
+		}
+		refresh()
+	}
+
+	clearDevices() {
+		clearTimeout(this.deviceTimer)
+		if (this.devices) this.publishDevices(null)
+	}
+
+	publishDevices(rows) {
+		if (JSON.stringify(this.devices) === JSON.stringify(rows)) return
+		this.devices = rows
+		const choices = deviceChoices(rows)
+		if (JSON.stringify(choices) !== JSON.stringify(this.deviceChoices ?? [])) {
+			this.deviceChoices = choices
+			this.feedbacks()
+		}
+		this.setVariableValues(deviceValues(this))
+		this.checkFeedbacks(...deviceFeedbackIds)
+	}
+
 	applyState(snapshot) {
 		const mapped = mapState(snapshot, { timeZone: this.config?.timeZone })
 		const listsChanged = JSON.stringify(mapped.lists) !== JSON.stringify(this.lists)
@@ -224,6 +276,7 @@ export default class CueTimerInstance extends InstanceBase {
 			this.snapshot?.list?.id !== snapshot.list?.id ||
 			JSON.stringify(getTimerPresetCatalog(this.snapshot?.timers)) !==
 				JSON.stringify(getTimerPresetCatalog(snapshot.timers))
+		if (this.snapshot?.list?.id !== snapshot.list?.id) this.clearDevices()
 		this.snapshot = snapshot
 		this.lists = mapped.lists
 		this.timers = mapped.timers
@@ -374,6 +427,7 @@ export default class CueTimerInstance extends InstanceBase {
 	}
 
 	async destroy() {
+		clearTimeout(this.deviceTimer)
 		this.connection?.destroy()
 		this.connection = null
 		this.log('debug', `destroy ${this.id}`)

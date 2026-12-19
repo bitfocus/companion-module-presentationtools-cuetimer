@@ -21,7 +21,7 @@ test('on the Cloud the output and list presets are left out and no section is em
 	const cloudActions = getActionDefinitions({ ...stub, capabilities: [] })
 	assert.deepEqual(
 		cloud.structure.map((section) => section.id),
-		['commands', 'start-timer-with-id', 'cue-timer-with-id', 'set-duration', 'feedbacks'],
+		['commands', 'start-timer-with-id', 'cue-timer-with-id', 'set-duration', 'feedbacks', 'devices'],
 	)
 	for (const section of cloud.structure) assert.ok(section.definitions.length > 0, `${section.id} is empty`)
 	for (const [id, preset] of Object.entries(cloud.presets)) {
@@ -53,7 +53,7 @@ const optionIds = (definition) => new Set(definition.options.map((option) => opt
 test('the structure references only existing presets, including offline ID groups', () => {
 	assert.deepEqual(
 		structure.map((section) => section.id),
-		['commands', 'start-timer-with-id', 'cue-timer-with-id', 'set-duration', 'list-control', 'feedbacks'],
+		['commands', 'start-timer-with-id', 'cue-timer-with-id', 'set-duration', 'list-control', 'feedbacks', 'devices'],
 	)
 	const referenced = new Set()
 	for (const section of structure) {
@@ -136,6 +136,17 @@ test('advanced feedbacks declare affectedProperties', () => {
 	for (const [id, definition] of Object.entries(feedbacks)) {
 		if (definition.type === 'advanced') {
 			assert.ok(Array.isArray(definition.affectedProperties) && definition.affectedProperties.length > 0, id)
+		}
+	}
+})
+
+test('all numbered monitor presets are available before connecting to desktop or Cloud', () => {
+	for (const catalog of [presets, getPresets('cuetimer', []).presets]) {
+		for (let slot = 1; slot <= 16; slot++) {
+			const panel = catalog['Device' + slot].feedbacks[0]
+			assert.equal(panel.feedbackId, 'devicePanel')
+			assert.equal(panel.options.device, 'slot' + slot)
+			assert.ok(feedbacks.devicePanel.options[0].choices.some((c) => c.id === 'slot' + slot))
 		}
 	}
 })

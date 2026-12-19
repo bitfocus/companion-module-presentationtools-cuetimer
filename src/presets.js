@@ -1,3 +1,4 @@
+import { slots } from './devices.js'
 import icons from './icons.js'
 import { ALL_CAPABILITIES } from './state.js'
 import { getTimerPresets } from './timer-presets.js'
@@ -1018,6 +1019,7 @@ export function getPresets(instanceLabel, capabilities = ALL_CAPABILITIES, timer
 				},
 			},
 		},
+		{ id: 'devices', name: 'Connected devices', presets: devicePresets(instanceLabel) },
 	]
 
 	// A preset marked `requires` only appears when the connected CueTimer has that capability
@@ -1156,4 +1158,46 @@ function listPresets(instanceLabel) {
 	}
 
 	return presets
+}
+
+function devicePresets(label) {
+	const preset = (name, text, feedbacks) => ({
+		type: 'simple',
+		name,
+		style: { text, color: 0xffffff, bgcolor: 0x283848, size: 'auto', alignment: 'center:center' },
+		steps: [{ down: [], up: [] }],
+		feedbacks,
+	})
+	const panel = (name, device) =>
+		preset(name, name, [
+			{ feedbackId: 'devicePanel', options: { device, deviceType: 'mobile', deviceView: 'any', deviceIndex: 1 } },
+		])
+	const warning = (feedbackId, options = {}, bgcolor = 0xb62832) => ({
+		feedbackId,
+		options,
+		style: { bgcolor, color: 0xffffff },
+	})
+	const variable = (id) => '$(' + label + ':' + id + ')'
+	return {
+		...Object.fromEntries(slots.map((n) => ['Device' + n, panel('Device ' + n, 'slot' + n)])),
+		FirstMobile: panel('First mobile device', 'auto'),
+		DisplayCount: preset('Connected displays', 'Displays\n' + variable('connected_displays'), [
+			warning('deviceCount', { kind: 'displays', comparison: '=', threshold: 0 }),
+		]),
+		LowestBattery: preset(
+			'Lowest charge on battery',
+			'Lowest %\n' + variable('lowest_battery') + '\n' + variable('lowest_battery_device'),
+			[warning('anyLowBattery', { threshold: 20 }, 0x975600), warning('anyLowBattery', { threshold: 9 })],
+		),
+		DeviceWarnings: preset(
+			'Device warnings',
+			'Offline ' +
+				variable('disconnected_devices') +
+				'\nStalled ' +
+				variable('device_render_errors') +
+				'\nLow ' +
+				variable('low_battery_devices'),
+			[warning('anyLowBattery', { threshold: 20 }, 0x975600), warning('anyDisconnected'), warning('anyRenderError')],
+		),
+	}
 }
