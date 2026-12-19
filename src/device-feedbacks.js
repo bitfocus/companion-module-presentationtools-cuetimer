@@ -138,6 +138,19 @@ export function deviceFeedbacks(ctx) {
 		),
 		anyDisconnected: condition('Any unexpected disconnection', [], red, () => any((r) => r.unexpected)),
 		anyRenderError: condition('Any device rendering problem', [], red, () => any((r) => r.view === 'stalled')),
+		devicePanelById: {
+			type: 'advanced',
+			name: 'Device monitor by ID',
+			options: [{ type: 'textinput', id: 'id', label: 'Companion number (1–16)', default: '' }],
+			affectedProperties: ['text', 'bgcolor', 'color'],
+			callback: ({ options }) => {
+				const id = String(options.id ?? '').trim()
+				if (!/^([1-9]|1[0-6])$/.test(id))
+					return { text: id ? 'Use ID 1–16' : 'Set device ID', bgcolor: neutral, color: 0xffffff }
+				const device = 'slot' + id
+				return panel(selected({ device }), device)
+			},
+		},
 		devicePanel: {
 			type: 'advanced',
 			name: 'Device monitor button',

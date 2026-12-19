@@ -1,4 +1,4 @@
-import { slots } from './devices.js'
+import { slots, selectDevice } from './devices.js'
 import icons from './icons.js'
 import { ALL_CAPABILITIES } from './state.js'
 import { getTimerPresets } from './timer-presets.js'
@@ -7,8 +7,9 @@ import { getTimerPresets } from './timer-presets.js'
  * @param instanceLabel the connection label, for variable references in preset text
  * @param capabilities what the connected CueTimer offers; presets needing more are left out
  * @param timers timers from the current snapshot, in cue-list order
+ * @param devices normalized rows for the selected cue list
  */
-export function getPresets(instanceLabel, capabilities = ALL_CAPABILITIES, timers = []) {
+export function getPresets(instanceLabel, capabilities = ALL_CAPABILITIES, timers = [], devices = null) {
 	// API 2.x: presets are declared per section; a section's preset ids are the keys of its presets object
 	const sections = [
 		{
@@ -1019,7 +1020,6 @@ export function getPresets(instanceLabel, capabilities = ALL_CAPABILITIES, timer
 				},
 			},
 		},
-		{ id: 'devices', name: 'Connected devices', presets: devicePresets(instanceLabel) },
 	]
 
 	// A preset marked `requires` only appears when the connected CueTimer has that capability
@@ -1038,12 +1038,15 @@ export function getPresets(instanceLabel, capabilities = ALL_CAPABILITIES, timer
 	const structure = available.map(({ id, name, presets }) => ({ id, name, definitions: Object.keys(presets) }))
 	const timerPresets = ['start', 'cue'].map((mode) => getTimerPresets(timers, mode))
 	structure.splice(1, 0, ...timerPresets.map(({ section }) => section))
+	const monitors = devicePresets(instanceLabel)
+	structure.push(deviceSection(devices, Object.keys(monitors)))
 	return {
 		structure,
 		presets: Object.assign(
 			{},
 			...available.map((section) => section.presets),
 			...timerPresets.map(({ presets }) => presets),
+			monitors,
 		),
 	}
 }
@@ -1160,6 +1163,41 @@ function listPresets(instanceLabel) {
 	return presets
 }
 
+// Only rebuild the picker when the set of usable numbers changes.
+export function connectedDeviceSlots(devices) {
+	return slots.filter((n) => selectDevice({ devices }, { device: 'slot' + n }).state === 'Connected')
+}
+
+function deviceSection(devices, presetIds) {
+	const connected = connectedDeviceSlots(devices)
+	const definitions = [
+		{
+			id: 'device-manual-id',
+			type: 'template',
+			name: 'Monitor by device ID',
+			description: 'Set device_id under Preset variables to a Companion number (1–16), even before registration.',
+			presetId: 'DeviceById',
+			templateVariableName: 'device_id',
+			templateValues: [{ name: 'Set device ID', value: '' }],
+		},
+	]
+	if (connected.length) {
+		definitions.push({
+			id: 'connected-registrations',
+			type: 'simple',
+			name: 'Registered devices on this cue list',
+			presets: connected.map((n) => 'Device' + n),
+		})
+	}
+	definitions.push({
+		id: 'device-overview',
+		type: 'simple',
+		name: 'Monitoring and warnings',
+		presets: presetIds.filter((id) => id !== 'DeviceById' && !/^Device\d+$/.test(id)),
+	})
+	return { id: 'devices', name: 'Connected devices', definitions }
+}
+
 function devicePresets(label) {
 	const preset = (name, text, feedbacks) => ({
 		type: 'simple',
@@ -1179,6 +1217,17 @@ function devicePresets(label) {
 	})
 	const variable = (id) => '$(' + label + ':' + id + ')'
 	return {
+		DeviceById: {
+			...preset('Set device ID', 'Set device ID', [
+				{ feedbackId: 'devicePanelById', options: { id: { isExpression: true, value: '$(local:device_id)' } } },
+			]),
+			notes:
+				'Set device_id under Preset variables to monitor a Companion number (1–16). This does not register a device.',
+			localVariables: [
+				{ variableType: 'simple', variableName: 'device_id', headline: 'Device ID (1–16)', startupValue: '' },
+			],
+		},
+		// Keep the sources of existing linked buttons even when hidden from the picker.
 		...Object.fromEntries(slots.map((n) => ['Device' + n, panel('Device ' + n, 'slot' + n)])),
 		FirstMobile: panel('First mobile device', 'auto'),
 		DisplayCount: preset('Connected displays', 'Displays\n' + variable('connected_displays'), [

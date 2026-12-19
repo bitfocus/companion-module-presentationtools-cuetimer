@@ -67,6 +67,10 @@ test('the structure references only existing presets, including offline ID group
 		}
 	}
 	for (const id of Object.keys(presets)) {
+		if (/^Device\d+$/.test(id)) {
+			assert.ok(!referenced.has(id), 'offline numbered presets must stay hidden')
+			continue
+		}
 		assert.ok(referenced.has(id), `preset ${id} is not in the structure`)
 	}
 })
@@ -140,7 +144,7 @@ test('advanced feedbacks declare affectedProperties', () => {
 	}
 })
 
-test('all numbered monitor presets are available before connecting to desktop or Cloud', () => {
+test('linked numbered monitors retain their definitions offline on desktop and Cloud', () => {
 	for (const catalog of [presets, getPresets('cuetimer', []).presets]) {
 		for (let slot = 1; slot <= 16; slot++) {
 			const panel = catalog['Device' + slot].feedbacks[0]
