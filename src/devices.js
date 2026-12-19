@@ -93,12 +93,7 @@ export function deviceRows(snapshot, elapsed = 0) {
 			deviceId,
 			kind,
 			type: kinds[kind] ?? 'Unknown',
-			name:
-				slot && typeof raw.registeredName === 'string' && raw.registeredName.trim()
-					? raw.registeredName
-					: typeof raw.name === 'string'
-						? raw.name
-						: '',
+			name: typeof raw.name === 'string' ? raw.name : '',
 			state,
 			display,
 			view: current && Object.hasOwn(views, raw.status) ? raw.status : '',

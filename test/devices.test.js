@@ -51,19 +51,20 @@ test('CueTimer owns all 16 slots, ignoring old connection assignments and row or
 	assert.deepEqual(first, deviceValues(context(third, last)))
 	assert.equal(first.device_1_status, 'Offline')
 	assert.equal(first.device_2_name, '')
-	assert.equal(first.device_3_name, 'Stage')
+	assert.equal(first.device_3_name, 'Left')
+	assert.equal(deviceValues(context({ ...third, name: 'Podium' })).device_3_name, 'Podium')
 	assert.equal(first.device_16_battery, 85)
 	assert.equal(first.connected_displays, 2)
-	assert.equal(first.lowest_battery_device, 'Stage')
+	assert.equal(first.lowest_battery_device, 'Left')
 	assert.match(feedback(context(last), 'devicePanel', { device: 'slot16' }).text, /Right\n85%\nDisplay/)
 	assert.equal(feedback(context(last), 'deviceConnected', { device: right.deviceId }), true)
 	assert.equal(
 		getConfigFields(context()).some((o) => /^device/.test(o.id)),
 		false,
 	)
-	const replacement = context({ ...right, slot: 3, registeredName: 'New stage' })
+	const replacement = context({ ...right, slot: 3 })
 	assert.equal(deviceValues(replacement).device_3_id, right.deviceId)
-	assert.equal(deviceValues(replacement).device_3_name, 'New stage')
+	assert.equal(deviceValues(replacement).device_3_name, 'Right')
 	assert.equal(deviceValues(context({ ...left, slot: undefined })).device_1_name, '')
 	assert.equal(deviceValues(context(third, { ...right, slot: 3 })).device_3_status, 'Conflict')
 	for (const change of [{ disconnected: true }, { ageMs: 5000 }, { kind: 'browser' }]) {

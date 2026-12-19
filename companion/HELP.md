@@ -49,14 +49,14 @@ To prepare four buttons, drag the preset onto your page four times and set `devi
 **Stored ID — two iPads on two buttons**
 
 1. Connect both iPads to the same cue list. Give them recognizable names in the CueTimer app's Settings.
-2. Open **Registered Devices** in desktop **Preferences → Network** or in the CueTimer Cloud account dashboard. Select a connected app, give it a label and register it in the desired slot.
-3. In **Presets → Connected devices**, drag the buttons from **Stored ID** onto your page. Only connected registrations appear in this group. They show the registered name, current view or condition, and charge when available. AC means external power.
+2. Open **Registered Devices** in desktop **Preferences → Network** or in the CueTimer Cloud account dashboard. Select a connected app and register it in the desired slot.
+3. In **Presets → Connected devices**, drag the buttons from **Stored ID** onto your page. Only connected registrations appear in this group. They show the device name, current view or condition, and charge when available. AC means external power.
 
 **Set up monitoring before a device connects**
 
 Drag **Set device ID** onto your page. Under **Preset variables**, set `device_id` to the Companion number (1–16), not the app’s installation UUID. This works offline and does not register or renumber a device. The button follows that number when a device connects or is replaced. To change the number on an unlinked button, edit **Local Variables**.
 
-Slots 1–16 belong to the desktop installation or Cloud account. Slot 3 stays slot 3 even when 1 and 2 are empty. Rename, remove or explicitly replace equipment in CueTimer. Existing numbered buttons follow the slot. Earlier experimental connection assignments are ignored. Register devices once in CueTimer to use these buttons. Direct UUID feedbacks still follow that UUID.
+Slots 1–16 belong to the desktop installation or Cloud account. Slot 3 stays slot 3 even when 1 and 2 are empty. Change the name in the app’s Settings. Remove or replace equipment in Registered Devices. Existing numbered buttons follow the slot. Earlier experimental connection assignments are ignored. Register devices once in CueTimer to use these buttons. Direct UUID feedbacks still follow that UUID.
 
 Empty slots and devices offline or on another list all show **Offline**, without identity or readings. A slot needs a fresh, unique match. Resolve duplicate IDs in the app's **Settings → Device ID**. A copied ID cannot distinguish two installations used at different times.
 
