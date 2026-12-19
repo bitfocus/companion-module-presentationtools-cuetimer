@@ -1,4 +1,5 @@
 import {
+	availableDevices,
 	dropdown,
 	lowBattery,
 	matchesType,
@@ -138,6 +139,24 @@ export function deviceFeedbacks(ctx) {
 		),
 		anyDisconnected: condition('Any unexpected disconnection', [], red, () => any((r) => r.unexpected)),
 		anyRenderError: condition('Any device rendering problem', [], red, () => any((r) => r.view === 'stalled')),
+		devicePanelByIndex: {
+			type: 'advanced',
+			name: 'Available device by index',
+			options: [{ type: 'textinput', id: 'index', label: 'Device index (starting at 1)', default: '1' }],
+			affectedProperties: ['text', 'bgcolor', 'color'],
+			callback: ({ options }) => {
+				const index = Number(options.index)
+				if (!Number.isSafeInteger(index) || index < 1) return { text: 'Set index', bgcolor: neutral, color: 0xffffff }
+				const row = availableDevices(ctx.devices)[index - 1]
+				if (!row)
+					return {
+						text: 'Index ' + index + '\n' + (ctx.devices ? 'Empty' : 'Unknown'),
+						bgcolor: neutral,
+						color: 0xffffff,
+					}
+				return panel(row)
+			},
+		},
 		devicePanelById: {
 			type: 'advanced',
 			name: 'Device monitor by ID',

@@ -126,6 +126,12 @@ export function deviceRows(snapshot, elapsed = 0) {
 		})
 }
 
+// Preserve the same deterministic order as automatic selection, without reserving
+// a position for a stale connection or requiring a stored number.
+export function availableDevices(devices) {
+	return (devices ?? []).filter((row) => row.state === 'Connected' || row.state === 'Conflict')
+}
+
 export function matchesType(row, type) {
 	return type === 'any' || (type === 'mobile' ? ['phone', 'tablet'].includes(row.kind) : row.kind === type)
 }

@@ -1,4 +1,4 @@
-import { slots, selectDevice } from './devices.js'
+import { availableDevices, slots, selectDevice } from './devices.js'
 import icons from './icons.js'
 import { ALL_CAPABILITIES } from './state.js'
 import { getTimerPresets } from './timer-presets.js'
@@ -1164,36 +1164,49 @@ function listPresets(instanceLabel) {
 }
 
 // Only rebuild the picker when the set of usable numbers changes.
-export function connectedDeviceSlots(devices) {
+function connectedDeviceSlots(devices) {
 	return slots.filter((n) => selectDevice({ devices }, { device: 'slot' + n }).state === 'Connected')
 }
 
+export function devicePresetKey(devices) {
+	return [availableDevices(devices).length, ...connectedDeviceSlots(devices)].join()
+}
+
 function deviceSection(devices, presetIds) {
-	const connected = connectedDeviceSlots(devices)
+	const positions = availableDevices(devices).map((_, i) => ({
+		name: 'Available device ' + (i + 1),
+		value: String(i + 1),
+	}))
 	const definitions = [
+		{
+			id: 'available-devices',
+			type: 'template',
+			name: 'Available devices',
+			description:
+				'Buttons follow positions on this cue list. When a device leaves, the following devices move up. Edit device_index under Preset variables to prepare more buttons.',
+			presetId: 'DeviceByIndex',
+			templateVariableName: 'device_index',
+			templateValues: positions.length ? positions : [{ name: 'Set index', value: '' }],
+		},
 		{
 			id: 'device-manual-id',
 			type: 'template',
-			name: 'Monitor by device ID',
-			description: 'Set device_id under Preset variables to a Companion number (1–16), even before registration.',
+			name: 'Stored ID',
+			description:
+				'These buttons follow fixed Companion numbers. Set device_id under Preset variables to monitor any number from 1 to 16, even before registration.',
 			presetId: 'DeviceById',
 			templateVariableName: 'device_id',
-			templateValues: [{ name: 'Set device ID', value: '' }],
+			templateValues: [
+				{ name: 'Set device ID', value: '' },
+				...connectedDeviceSlots(devices).map((n) => ({ name: 'Device ' + n, value: String(n) })),
+			],
 		},
 	]
-	if (connected.length) {
-		definitions.push({
-			id: 'connected-registrations',
-			type: 'simple',
-			name: 'Registered devices on this cue list',
-			presets: connected.map((n) => 'Device' + n),
-		})
-	}
 	definitions.push({
 		id: 'device-overview',
 		type: 'simple',
 		name: 'Monitoring and warnings',
-		presets: presetIds.filter((id) => id !== 'DeviceById' && !/^Device\d+$/.test(id)),
+		presets: presetIds.filter((id) => id !== 'DeviceByIndex' && id !== 'DeviceById' && !/^Device\d+$/.test(id)),
 	})
 	return { id: 'devices', name: 'Connected devices', definitions }
 }
@@ -1217,6 +1230,19 @@ function devicePresets(label) {
 	})
 	const variable = (id) => '$(' + label + ':' + id + ')'
 	return {
+		DeviceByIndex: {
+			...preset('Set index', 'Set index', [
+				{
+					feedbackId: 'devicePanelByIndex',
+					options: { index: { isExpression: true, value: '$(local:device_index)' } },
+				},
+			]),
+			notes:
+				'Set device_index under Preset variables to follow a position in the current list of connected devices, starting at 1.',
+			localVariables: [
+				{ variableType: 'simple', variableName: 'device_index', headline: 'Device index', startupValue: '' },
+			],
+		},
 		DeviceById: {
 			...preset('Set device ID', 'Set device ID', [
 				{ feedbackId: 'devicePanelById', options: { id: { isExpression: true, value: '$(local:device_id)' } } },
