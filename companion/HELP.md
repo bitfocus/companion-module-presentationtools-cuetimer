@@ -40,11 +40,17 @@ Connections created with module version 2 are converted automatically: the app m
 
 Monitor the cue list selected by this connection. A pinned list stays fixed when someone changes tabs in CueTimer. **Active list** follows the selected tab. Your own Companion connection is excluded. Other Companion connections and individual browser pages count separately.
 
-**Two iPads on two buttons**
+**Available devices**
+
+Each button follows a position on the selected cue list, including unregistered apps and browser pages. Connections are sorted by installation UUID or page ID. If the first of three devices leaves, the second moves to button 1, the third moves to button 2 and button 3 shows **Empty**. **Unknown** means monitoring data is unavailable.
+
+To prepare four buttons, drag the preset onto your page four times and set `device_index` under **Preset variables** to 1, 2, 3 and 4. Use **Set index** when no devices are connected.
+
+**Stored ID — two iPads on two buttons**
 
 1. Connect both iPads to the same cue list. Give them recognizable names in the CueTimer app's Settings.
 2. Open **Registered Devices** in desktop **Preferences → Network** or in the CueTimer Cloud account dashboard. Select a connected app, give it a label and register it in the desired slot.
-3. In **Presets → Connected devices**, drag the buttons from **Registered devices on this cue list** onto your page. Only connected registrations appear in this group. They show the registered name, current view or condition, and charge when available. AC means external power.
+3. In **Presets → Connected devices**, drag the buttons from **Stored ID** onto your page. Only connected registrations appear in this group. They show the registered name, current view or condition, and charge when available. AC means external power.
 
 **Set up monitoring before a device connects**
 

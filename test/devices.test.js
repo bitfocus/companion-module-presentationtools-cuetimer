@@ -212,26 +212,52 @@ test('device picker groups unique live registrations and ignores battery and nam
 	const { groups, presets } = catalogs[0]
 	assert.deepEqual(
 		groups.map((g) => g.id),
-		['device-manual-id', 'device-overview'],
+		['available-devices', 'device-manual-id', 'device-overview'],
 	)
-	const manual = presets[groups[0].presetId]
-	assert.equal(groups[0].templateVariableName, 'device_id')
+	const manual = presets[groups[1].presetId]
+	assert.equal(groups[1].templateVariableName, 'device_id')
 	assert.equal(manual.localVariables[0].variableName, 'device_id')
 	assert.deepEqual(manual.feedbacks[0].options.id, { isExpression: true, value: '$(local:device_id)' })
 	assert.deepEqual(manual.steps[0].down, [])
 	const publish = (...rows) => inst.publishDevices(context(...rows).devices)
 	const last = { ...left, slot: 16 }
 	publish(last, right)
-	assert.deepEqual(catalogs.at(-1).groups[1].presets, ['Device2', 'Device16'])
+	assert.deepEqual(
+		catalogs.at(-1).groups[1].templateValues.map((v) => v.value),
+		['', '2', '16'],
+	)
 	publish(right, { ...last, name: 'New name', battery: 50 })
 	assert.equal(catalogs.length, 2)
 	publish(last, { ...right, ageMs: 5000 })
-	assert.deepEqual(catalogs.at(-1).groups[1].presets, ['Device16'])
+	assert.deepEqual(
+		catalogs.at(-1).groups[1].templateValues.map((v) => v.value),
+		['', '16'],
+	)
 	publish(last, { ...right, slot: 16 })
-	assert.deepEqual(catalogs.at(-1).groups, groups)
+	assert.deepEqual(catalogs.at(-1).groups[1], groups[1])
 	publish({ ...left, slot: undefined }, { ...right, disconnected: true })
-	assert.equal(catalogs.length, 4)
+	assert.equal(catalogs.length, 5)
+	assert.deepEqual(
+		catalogs.at(-1).groups[0].templateValues.map((v) => v.value),
+		['1'],
+	)
 	publish(left)
 	inst.clearDevices()
 	assert.deepEqual(catalogs.at(-1).groups, groups)
+})
+
+test('available positions compact independently of stored numbers and include browsers', () => {
+	const browser = { ...left, id: 'zz', kind: 'browser', deviceId: undefined, slot: undefined, name: 'Browser' }
+	const first = { ...left, slot: undefined }
+	const before = context(browser, right, first)
+	const after = context(browser, right, { ...first, disconnected: true })
+	const at = (ctx, index) => feedback(ctx, 'devicePanelByIndex', { index })
+	assert.match(at(before, '1').text, /^Left/)
+	assert.equal(at(before, 2).text, at(after, 1).text)
+	assert.match(at(after, 2).text, /^Browser/)
+	assert.equal(at(after, 3).text, 'Index 3\nEmpty')
+	assert.equal(at({}, 3).text, 'Index 3\nUnknown')
+	assert.equal(at(before, '').text, 'Set index')
+	assert.deepEqual(at(after, 1), feedback(after, 'devicePanelById', { id: 2 }))
+	assert.equal(at(before, 1).bgcolor, 0xb62832)
 })
