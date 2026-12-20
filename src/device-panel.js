@@ -107,6 +107,17 @@ function accentColor(row) {
 	return row.view === 'control' ? '#8abeff' : '#b4bdd0'
 }
 
+export function emptyDevicePanel(index, layer = 'full') {
+	const style = { text: '', bgcolor: 0x131a23 }
+	if (layer !== 'center' && layer !== 'full') return style
+
+	const size = Math.min(10, 64 / (2.8 + String(index).length * 0.56))
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="288" height="232" viewBox="0 0 72 58">
+		<text x="36" y="33" text-anchor="middle" font-family="Arial, sans-serif" font-size="${size}" fill="#8192a6">Index ${index}</text>
+	</svg>`
+	return { ...style, png64: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64') }
+}
+
 export function devicePanel(row, selection, layer = 'full') {
 	// Only a fixed slot selector follows a stored number, even if the current row is registered.
 	const slot = /^slot([1-9]|1[0-6])$/.test(selection) ? Number(selection.slice(4)) : undefined
