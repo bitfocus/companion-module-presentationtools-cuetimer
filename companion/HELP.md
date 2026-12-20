@@ -42,7 +42,7 @@ Monitor the cue list selected by this connection. A pinned list stays fixed when
 
 **Available devices**
 
-Each button follows a position on the selected cue list, including unregistered apps and browser pages. Connections are sorted by installation UUID or page ID. If the first of three devices leaves, the second moves to button 1, the third moves to button 2 and button 3 shows **Empty**. **Unknown** means monitoring data is unavailable.
+Each button follows a position on the selected cue list, including unregistered apps and browser pages. Connections are sorted by installation UUID or page ID. If the first of three devices leaves, the second moves to button 1, the third moves to button 2 and button 3 shows only **Index 3** in muted grey. **Unknown** means monitoring data is unavailable.
 
 To prepare four buttons, drag the preset onto your page four times and set `device_index` under **Preset variables** to 1, 2, 3 and 4. Use **Set index** when no devices are connected.
 

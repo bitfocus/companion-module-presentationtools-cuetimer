@@ -1,4 +1,4 @@
-import { devicePanel as panel } from './device-panel.js'
+import { devicePanel as panel, emptyDevicePanel } from './device-panel.js'
 import {
 	availableDevices,
 	dropdown,
@@ -140,13 +140,9 @@ export function deviceFeedbacks(ctx) {
 			callback: ({ options }) => {
 				const index = Number(options.index)
 				if (!Number.isSafeInteger(index) || index < 1) return { text: 'Set index', bgcolor: neutral, color: 0xffffff }
+				if (!ctx.devices) return { text: 'Index ' + index + '\nUnknown', bgcolor: neutral, color: 0xffffff }
 				const row = availableDevices(ctx.devices)[index - 1]
-				if (!row)
-					return {
-						text: 'Index ' + index + '\n' + (ctx.devices ? 'Empty' : 'Unknown'),
-						bgcolor: neutral,
-						color: 0xffffff,
-					}
+				if (!row) return emptyDevicePanel(index, options.layer)
 				return panel(row, undefined, options.layer)
 			},
 		},
