@@ -72,7 +72,7 @@ export function deviceFeedbacks(ctx) {
 				dropdown(
 					'state',
 					'Status',
-					['Offline', 'Connected', 'Unknown', 'Unconfirmed', 'Conflict'].map((id) => ({ id, label: id })),
+					['Offline', 'Virtual', 'Connected', 'Unknown', 'Unconfirmed', 'Conflict'].map((id) => ({ id, label: id })),
 				),
 			],
 			red,

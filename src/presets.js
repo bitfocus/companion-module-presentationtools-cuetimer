@@ -9,7 +9,14 @@ import { getTimerPresets } from './timer-presets.js'
  * @param timers timers from the current snapshot, in cue-list order
  * @param devices normalized rows for the selected cue list
  */
-export function getPresets(instanceLabel, capabilities = ALL_CAPABILITIES, timers = [], devices = null) {
+export function getPresets(
+	instanceLabel,
+	capabilities = ALL_CAPABILITIES,
+	timers = [],
+	devices = null,
+	registeredSlots = [],
+	virtualSlots = [],
+) {
 	// API 2.x: presets are declared per section; a section's preset ids are the keys of its presets object
 	const sections = [
 		{
@@ -1039,7 +1046,7 @@ export function getPresets(instanceLabel, capabilities = ALL_CAPABILITIES, timer
 	const timerPresets = ['start', 'cue'].map((mode) => getTimerPresets(timers, mode))
 	structure.splice(1, 0, ...timerPresets.map(({ section }) => section))
 	const monitors = devicePresets(instanceLabel)
-	structure.push(deviceSection(devices))
+	structure.push(deviceSection(devices, registeredSlots, virtualSlots))
 	return {
 		structure,
 		presets: Object.assign(
@@ -1163,16 +1170,23 @@ function listPresets(instanceLabel) {
 	return presets
 }
 
-// Only rebuild the picker when the set of usable numbers changes.
-function connectedDeviceSlots(devices) {
-	return slots.filter((n) => selectDevice({ devices }, { device: 'slot' + n }).state === 'Connected')
+// Older engines only provide live matches. Keep the preset value stable through assignment.
+function storedDevices(devices, registeredSlots = [], virtualSlots = []) {
+	return slots
+		.filter(
+			(n) => registeredSlots.includes(n) || selectDevice({ devices }, { device: 'slot' + n }).state === 'Connected',
+		)
+		.map((n) => {
+			const pending = virtualSlots.find((r) => r.slot === n)
+			return { name: pending ? (pending.name || 'Device ' + n) + ' · Virtual #' + n : 'Device ' + n, value: String(n) }
+		})
 }
 
-export function devicePresetKey(devices) {
-	return [availableDevices(devices).length, ...connectedDeviceSlots(devices)].join()
+export function devicePresetKey(devices, registeredSlots, virtualSlots) {
+	return JSON.stringify([availableDevices(devices).length, storedDevices(devices, registeredSlots, virtualSlots)])
 }
 
-function deviceSection(devices) {
+function deviceSection(devices, registeredSlots, virtualSlots) {
 	const positions = availableDevices(devices).map((_, i) => ({
 		name: 'Available device ' + (i + 1),
 		value: String(i + 1),
@@ -1191,18 +1205,15 @@ function deviceSection(devices) {
 		{
 			id: 'device-manual-id',
 			type: 'template',
-			name: 'Stored ID',
+			name: 'Registered devices',
 			description:
 				'These buttons follow fixed Companion numbers. Set device_id under Preset variables to monitor any number from 1 to 99, even before registration.',
 			presetId: 'DeviceById',
 			templateVariableName: 'device_id',
-			templateValues: [
-				{ name: 'Set device ID', value: '' },
-				...connectedDeviceSlots(devices).map((n) => ({ name: 'Device ' + n, value: String(n) })),
-			],
+			templateValues: [{ name: 'Set device ID', value: '' }, ...storedDevices(devices, registeredSlots, virtualSlots)],
 		},
 	]
-	return { id: 'devices', name: 'Connected devices', definitions }
+	return { id: 'devices', name: 'Devices', definitions }
 }
 
 function layeredDevicePreset(name, feedbackId, option, variable) {

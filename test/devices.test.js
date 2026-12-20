@@ -435,3 +435,34 @@ test('high slot variables follow the registry even without live rows and clear o
 	assert.deepEqual(catalogs.at(-1), initial)
 	inst.clearDevices()
 })
+
+test('offline and virtual presets follow the reserved number through first assignment', () => {
+	const catalogs = []
+	const inst = Object.assign(Object.create(CueTimerInstance.prototype), {
+		feedbacks() {},
+		checkFeedbacks() {},
+		setVariableValues() {},
+		setPresetDefinitions(structure) {
+			catalogs.push(structure.find((s) => s.id === 'devices').definitions[1].templateValues)
+		},
+	})
+	Object.defineProperty(inst, 'label', { value: 'cuetimer' })
+	inst.publishDevices([], [3, 1], [{ slot: 3, name: 'Stage' }])
+	assert.deepEqual(
+		catalogs.at(-1).map((v) => v.value),
+		['', '1', '3'],
+	)
+	assert.match(graphic(feedback(inst, 'devicePanelById', { id: 3 })), />Stage<.*>Virtual</s)
+	assert.equal(deviceValues(inst).device_3_connected, 0)
+	assert.equal(deviceValues(inst).device_1_status, 'Offline')
+	assert.equal(deviceValues(inst).connected_devices, 0)
+	inst.publishDevices(context({ ...left, slot: 3 }).devices, [1, 3], [])
+	assert.match(graphic(feedback(inst, 'devicePanelById', { id: 3 })), />Left</)
+	inst.publishDevices([], [1, 3], [])
+	assert.equal(deviceValues(inst).device_3_status, 'Offline')
+	inst.publishDevices([], [1])
+	assert.deepEqual(
+		catalogs.at(-1).map((v) => v.value),
+		['', '1'],
+	)
+})

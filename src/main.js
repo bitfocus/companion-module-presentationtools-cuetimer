@@ -238,7 +238,7 @@ export default class CueTimerInstance extends InstanceBase {
 		const refresh = () => {
 			const elapsed = Math.max(0, Date.now() - received)
 			const rows = elapsed < 5000 ? deviceRows(data, elapsed) : null
-			this.publishDevices(rows, data.registeredSlots)
+			this.publishDevices(rows, data.registeredSlots, data.virtualSlots)
 			if (!rows) return
 			let next = 5000 - elapsed
 			for (const row of data.rows) {
@@ -271,14 +271,27 @@ export default class CueTimerInstance extends InstanceBase {
 		return true
 	}
 
-	publishDevices(rows, registeredSlots) {
+	publishDevices(rows, registeredSlots, virtualSlots) {
 		// A missing registry (legacy engine or temporary loss) is not a removal.
 		const nextSlots = rows && variableSlots(registeredSlots)
+		const numbers = nextSlots ? registeredSlots : []
+		const virtual =
+			Array.isArray(virtualSlots) && virtualSlots.length <= 99
+				? virtualSlots
+						.filter((r) => numbers.includes(r?.slot))
+						.map(({ slot, name }) => ({ slot, name: typeof name === 'string' ? name.slice(0, 120) : '' }))
+				: []
 		if (nextSlots && this.updateDeviceSlots(nextSlots)) this.variables()
-		else if (JSON.stringify(this.devices) === JSON.stringify(rows)) return
-		const previousDeviceKey = devicePresetKey(this.devices)
+		else if (
+			JSON.stringify([this.devices, this.registeredSlots, this.virtualSlots]) ===
+			JSON.stringify([rows, numbers, virtual])
+		)
+			return
+		const previousDeviceKey = devicePresetKey(this.devices, this.registeredSlots, this.virtualSlots)
 		this.devices = rows
-		if (previousDeviceKey !== devicePresetKey(rows)) this.presets()
+		this.registeredSlots = numbers
+		this.virtualSlots = virtual
+		if (previousDeviceKey !== devicePresetKey(rows, numbers, virtual)) this.presets()
 		const choices = deviceChoices(rows)
 		if (JSON.stringify(choices) !== JSON.stringify(this.deviceChoices ?? [])) {
 			this.deviceChoices = choices
@@ -442,7 +455,14 @@ export default class CueTimerInstance extends InstanceBase {
 	}
 
 	presets() {
-		const { structure, presets } = getPresets(this.label, this.capabilities, this.snapshot?.timers, this.devices)
+		const { structure, presets } = getPresets(
+			this.label,
+			this.capabilities,
+			this.snapshot?.timers,
+			this.devices,
+			this.registeredSlots,
+			this.virtualSlots,
+		)
 		this.setPresetDefinitions(structure, presets)
 	}
 
