@@ -120,7 +120,7 @@ export function emptyDevicePanel(index, layer = 'full') {
 
 export function devicePanel(row, selection, layer = 'full') {
 	// Only a fixed slot selector follows a stored number, even if the current row is registered.
-	const slot = /^slot([1-9]|1[0-6])$/.test(selection) ? Number(selection.slice(4)) : undefined
+	const slot = /^slot[1-9][0-9]?$/.test(selection) ? Number(selection.slice(4)) : undefined
 	const accent = accentColor(row)
 	const label = modeLabel(row)
 	const labelSize = Math.min(11, Math.floor(84 / label.length))

@@ -1,4 +1,4 @@
-import { deviceRows, deviceValues, deviceChoices } from './devices.js'
+import { deviceRows, deviceValues, deviceChoices, predefinedSlots, variableSlots, slotValues } from './devices.js'
 import { deviceFeedbackIds } from './device-feedbacks.js'
 import { InstanceBase, InstanceStatus } from '@companion-module/base'
 import { getActionDefinitions } from './actions.js'
@@ -63,6 +63,7 @@ export default class CueTimerInstance extends InstanceBase {
 		this.config = config
 		clearTimeout(this.deviceTimer)
 		this.devices = null
+		this.updateDeviceSlots(predefinedSlots)
 		this.deviceChoices = []
 		const nextTarget = config.mode !== 'cloud' ? resolveAppTarget(config).base : undefined
 		if (!nextTarget || nextTarget !== previousTarget) this.updateConfigLists([])
@@ -237,7 +238,7 @@ export default class CueTimerInstance extends InstanceBase {
 		const refresh = () => {
 			const elapsed = Math.max(0, Date.now() - received)
 			const rows = elapsed < 5000 ? deviceRows(data, elapsed) : null
-			this.publishDevices(rows)
+			this.publishDevices(rows, data.registeredSlots)
 			if (!rows) return
 			let next = 5000 - elapsed
 			for (const row of data.rows) {
@@ -256,8 +257,25 @@ export default class CueTimerInstance extends InstanceBase {
 		if (this.devices) this.publishDevices(null)
 	}
 
-	publishDevices(rows) {
-		if (JSON.stringify(this.devices) === JSON.stringify(rows)) return
+	updateDeviceSlots(nextSlots) {
+		const previousSlots = this.deviceSlots ?? predefinedSlots
+		if (previousSlots.join() === nextSlots.join()) return false
+		// Clear values before withdrawing definitions, including on a target change.
+		const removed = previousSlots.filter((n) => !nextSlots.includes(n))
+		if (removed.length) {
+			const cleared = slotValues({}, removed)
+			for (const key of Object.keys(cleared)) cleared[key] = ''
+			this.setVariableValues(cleared)
+		}
+		this.deviceSlots = nextSlots
+		return true
+	}
+
+	publishDevices(rows, registeredSlots) {
+		// A missing registry (legacy engine or temporary loss) is not a removal.
+		const nextSlots = rows && variableSlots(registeredSlots)
+		if (nextSlots && this.updateDeviceSlots(nextSlots)) this.variables()
+		else if (JSON.stringify(this.devices) === JSON.stringify(rows)) return
 		const previousDeviceKey = devicePresetKey(this.devices)
 		this.devices = rows
 		if (previousDeviceKey !== devicePresetKey(rows)) this.presets()

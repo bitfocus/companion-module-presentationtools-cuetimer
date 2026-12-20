@@ -149,12 +149,12 @@ export function deviceFeedbacks(ctx) {
 		devicePanelById: {
 			type: 'advanced',
 			name: 'Device monitor by ID',
-			options: [{ type: 'textinput', id: 'id', label: 'Companion number (1–16)', default: '' }, panelLayer],
+			options: [{ type: 'textinput', id: 'id', label: 'Companion number (1–99)', default: '' }, panelLayer],
 			affectedProperties: ['text', 'bgcolor', 'color', 'png64'],
 			callback: ({ options }) => {
 				const id = String(options.id ?? '').trim()
-				if (!/^([1-9]|1[0-6])$/.test(id))
-					return { text: id ? 'Use ID 1–16' : 'Set device ID', bgcolor: neutral, color: 0xffffff }
+				if (!/^[1-9][0-9]?$/.test(id))
+					return { text: id ? 'Use ID 1–99' : 'Set device ID', bgcolor: neutral, color: 0xffffff }
 				const device = 'slot' + id
 				return panel(selected({ device }), device, options.layer)
 			},

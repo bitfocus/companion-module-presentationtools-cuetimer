@@ -54,9 +54,9 @@ To prepare four buttons, drag the preset onto your page four times and set `devi
 
 **Set up monitoring before a device connects**
 
-Drag **Set device ID** onto your page. Under **Preset variables**, set `device_id` to the Companion number (1–16), not the app’s installation UUID. This works offline and does not register or renumber a device. The button follows that number when a device connects or is replaced. To change the number on an unlinked button, edit **Local Variables**.
+Drag **Set device ID** onto your page. Under **Preset variables**, set `device_id` to the Companion number (1–99), not the app’s installation UUID. This works offline and does not register or renumber a device. The button follows that number when a device connects or is replaced. To change the number on an unlinked button, edit **Local Variables**.
 
-Slots 1–16 belong to the desktop installation or Cloud account. Slot 3 stays slot 3 even when 1 and 2 are empty. Change the name in the app’s Settings. Remove or replace equipment in Registered Devices. Existing numbered buttons follow the slot. Earlier experimental connection assignments are ignored. Register devices once in CueTimer to use these buttons. Direct UUID feedbacks still follow that UUID.
+Slots 1–99 belong to the desktop installation or Cloud account. Slot 3 stays slot 3 even when 1 and 2 are empty. Change the name in the app’s Settings. Remove or replace equipment in Registered Devices. Existing numbered buttons follow the slot. Earlier experimental connection assignments are ignored. Register devices once in CueTimer to use these buttons. Direct UUID feedbacks still follow that UUID.
 
 Empty slots and devices offline or on another list all show **Offline**, without identity or readings. A slot needs a fresh, unique match. Resolve duplicate IDs in the app's **Settings → Device ID**. A copied ID cannot distinguish two installations used at different times.
 
@@ -72,7 +72,7 @@ For one button without a slot, add **Device monitor button** as a feedback and p
 
 **Variables**
 
-Use `$(cuetimer:device_1_name)`, `$(cuetimer:device_1_battery)` or `$(cuetimer:device_1_view)` with your connection label. Slots 1–16 also expose `id`, `type`, `status`, `connected`, `power` and `render_status`. Battery is a numeric percentage. Missing readings are blank. Connected is 1 for confirmed, 0 for offline and blank otherwise.
+Use `$(cuetimer:device_1_name)`, `$(cuetimer:device_1_battery)` or `$(cuetimer:device_1_view)` with your connection label. Variables for slots 1–16 are always defined. For 17–99, only registered numbers get variables, even if the device is offline or on another list. They appear when CueTimer sends the registry and disappear when the registration is removed. Each slot also exposes `id`, `type`, `status`, `connected`, `power` and `render_status`. Battery is a numeric percentage. Missing readings are blank. Connected is 1 for confirmed, 0 for offline and blank otherwise.
 
 `connected_devices`, `connected_displays`, `connected_tablets` and `connected_phones` count live connections. Displays include Schedule and other display conditions. `disconnected_devices` counts retained disconnected rows, including intentional exits. `low_battery_devices`, `lowest_battery` and `lowest_battery_device` use known readings on battery. `device_render_errors` counts stalls. Check `device_monitoring_available` for 1 before treating a count as current.
 
