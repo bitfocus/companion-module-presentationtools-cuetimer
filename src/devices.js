@@ -150,8 +150,11 @@ export function selectDevice(ctx, options) {
 		if (!ctx.devices) return { state: 'Unknown' }
 		const matches = ctx.devices.filter((row) => row.slot === Number(selection.slice(4)))
 		if (matches.length > 1 || matches[0]?.state === 'Conflict') return { state: 'Conflict' }
+		if (matches[0]) return matches[0]
+		// Without the registry, a missing match does not mean that the device is offline.
+		if (ctx.registryUnknown) return { state: 'Unknown' }
 		const pending = ctx.virtualSlots?.find((r) => r.slot === Number(selection.slice(4)))
-		return matches[0] ?? (pending ? { state: 'Virtual', name: pending.name } : { state: 'Offline' })
+		return pending ? { state: 'Virtual', name: pending.name } : { state: 'Offline' }
 	}
 	const deviceId = uuid.test(selection) ? selection.toUpperCase() : ''
 	if (!ctx.devices || (!deviceId && selection !== 'auto')) return { state: 'Unknown', deviceId }

@@ -63,6 +63,9 @@ export default class CueTimerInstance extends InstanceBase {
 		this.config = config
 		clearTimeout(this.deviceTimer)
 		this.devices = null
+		this.registeredSlots = []
+		this.virtualSlots = []
+		this.registryUnknown = false
 		this.updateDeviceSlots(predefinedSlots)
 		this.deviceChoices = []
 		const nextTarget = config.mode !== 'cloud' ? resolveAppTarget(config).base : undefined
@@ -274,23 +277,27 @@ export default class CueTimerInstance extends InstanceBase {
 	publishDevices(rows, registeredSlots, virtualSlots) {
 		// A missing registry (legacy engine or temporary loss) is not a removal.
 		const nextSlots = rows && variableSlots(registeredSlots)
-		const numbers = nextSlots ? registeredSlots : []
-		const virtual =
-			Array.isArray(virtualSlots) && virtualSlots.length <= 99
+		const registryUnknown = !!rows && !nextSlots
+		// Keep the last known numbers in the presets while only the registry is missing.
+		const numbers = nextSlots ? registeredSlots : registryUnknown ? (this.registeredSlots ?? []) : []
+		const virtual = registryUnknown
+			? (this.virtualSlots ?? [])
+			: Array.isArray(virtualSlots) && virtualSlots.length <= 99
 				? virtualSlots
 						.filter((r) => numbers.includes(r?.slot))
 						.map(({ slot, name }) => ({ slot, name: typeof name === 'string' ? name.slice(0, 120) : '' }))
 				: []
 		if (nextSlots && this.updateDeviceSlots(nextSlots)) this.variables()
 		else if (
-			JSON.stringify([this.devices, this.registeredSlots, this.virtualSlots]) ===
-			JSON.stringify([rows, numbers, virtual])
+			JSON.stringify([this.devices, this.registeredSlots, this.virtualSlots, !!this.registryUnknown]) ===
+			JSON.stringify([rows, numbers, virtual, registryUnknown])
 		)
 			return
 		const previousDeviceKey = devicePresetKey(this.devices, this.registeredSlots, this.virtualSlots)
 		this.devices = rows
 		this.registeredSlots = numbers
 		this.virtualSlots = virtual
+		this.registryUnknown = registryUnknown
 		if (previousDeviceKey !== devicePresetKey(rows, numbers, virtual)) this.presets()
 		const choices = deviceChoices(rows)
 		if (JSON.stringify(choices) !== JSON.stringify(this.deviceChoices ?? [])) {

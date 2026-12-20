@@ -234,7 +234,7 @@ test('list changes, late snapshots, silent feeds and disconnects clear readings 
 	inst.applyState({ list: { id: 'A' } })
 	inst.applyDevices({ listId: 'A', rows: [{ ...left, listId: 'B' }] })
 	assert.equal(inst.devices == null, true)
-	inst.applyDevices({ listId: 'A', rows: [{ ...left, ageMs: 4000 }] })
+	inst.applyDevices({ listId: 'A', rows: [{ ...left, ageMs: 4000 }], registeredSlots: [1] })
 	assert.equal(updates.device_1_battery, 9)
 	t.mock.timers.tick(1000)
 	assert.equal(updates.device_1_status, 'Offline')
@@ -247,7 +247,7 @@ test('list changes, late snapshots, silent feeds and disconnects clear readings 
 	inst.applyDevices({ listId: 'A', rows: [left] })
 	assert.equal(updates.device_monitoring_available, 0)
 	assert.equal(updates.device_1_battery, '')
-	inst.applyDevices({ listId: 'B', rows: [] })
+	inst.applyDevices({ listId: 'B', rows: [], registeredSlots: [1] })
 	assert.equal(updates.device_1_status, 'Offline')
 	assert.equal(updates.connected_devices, 0)
 	inst.applyDevices({ listId: 'B', rows: [right] })
@@ -426,7 +426,9 @@ test('high slot variables follow the registry even without live rows and clear o
 	send([100])
 	inst.applyDevices({ listId: 'B', rows: [], registeredSlots: [35] })
 	assert.equal(catalogs.length, 2)
-	assert.equal(values.device_99_status, 'Offline')
+	// An invalid or missing registry says nothing about a number without a match.
+	assert.equal(values.device_99_status, 'Unknown')
+	assert.equal(values.device_99_connected, '')
 	send([35])
 	assert.equal(values.device_99_status, '')
 	assert.equal(catalogs.at(-1).device_99_name, undefined)
@@ -464,5 +466,36 @@ test('offline and virtual presets follow the reserved number through first assig
 	assert.deepEqual(
 		catalogs.at(-1).map((v) => v.value),
 		['', '1'],
+	)
+})
+
+test('a missing registry reads Unknown and keeps the presets, while live devices still count', () => {
+	const catalogs = []
+	const inst = Object.assign(Object.create(CueTimerInstance.prototype), {
+		feedbacks() {},
+		checkFeedbacks() {},
+		setVariableValues() {},
+		setPresetDefinitions(structure) {
+			catalogs.push(structure.find((s) => s.id === 'devices').definitions[1].templateValues)
+		},
+	})
+	Object.defineProperty(inst, 'label', { value: 'cuetimer' })
+	inst.publishDevices(context(left).devices, [1, 5], [{ slot: 5, name: 'Stage' }])
+	const before = catalogs.at(-1)
+	// The engine also leaves out the slot of a live device when its registry expires.
+	inst.publishDevices(context({ ...left, slot: undefined }).devices)
+	assert.deepEqual(catalogs.at(-1), before)
+	for (const slot of [1, 5, 9]) {
+		assert.equal(deviceValues(inst)['device_' + slot + '_status'], 'Unknown')
+		assert.equal(deviceValues(inst)['device_' + slot + '_connected'], '')
+	}
+	assert.equal(deviceValues(inst).connected_tablets, 1)
+	inst.publishDevices(context(left).devices, [1], [])
+	assert.equal(deviceValues(inst).device_1_status, 'Connected')
+	assert.equal(deviceValues(inst).device_5_status, 'Offline')
+	inst.publishDevices(null)
+	assert.deepEqual(
+		catalogs.at(-1).map((v) => v.value),
+		[''],
 	)
 })
