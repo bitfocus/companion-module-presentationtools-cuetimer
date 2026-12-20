@@ -89,5 +89,5 @@ export function getVariableDefinitions(ctx) {
 		variables[`timer_${base}_duration`] = { name: `Timer with ID "${visibleId}" Duration` }
 	}
 
-	return { ...variables, ...getListVariableDefinitions(ctx.lists), ...deviceDefinitions() }
+	return { ...variables, ...getListVariableDefinitions(ctx.lists), ...deviceDefinitions(ctx.deviceSlots) }
 }

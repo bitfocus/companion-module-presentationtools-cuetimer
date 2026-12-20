@@ -1,5 +1,17 @@
 // Fixed positions are assigned by CueTimer, independently of observation order.
-export const slots = Array.from({ length: 16 }, (_, i) => i + 1)
+export const slots = Array.from({ length: 99 }, (_, i) => i + 1)
+export const predefinedSlots = slots.slice(0, 16)
+
+export function variableSlots(registeredSlots) {
+	if (
+		!Array.isArray(registeredSlots) ||
+		registeredSlots.length > slots.length ||
+		!registeredSlots.every((n) => slots.includes(n))
+	)
+		return undefined
+	return slots.filter((n) => n <= predefinedSlots.length || registeredSlots.includes(n))
+}
+
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
 const kinds = { tablet: 'Tablet', phone: 'Phone', browser: 'Browser', companion: 'Companion' }
 export const views = {
@@ -134,7 +146,7 @@ export function matchesType(row, type) {
 export function selectDevice(ctx, options) {
 	const key = 'device'
 	const selection = String(options?.device ?? 'auto').trim()
-	if (/^slot([1-9]|1[0-6])$/.test(selection)) {
+	if (/^slot[1-9][0-9]?$/.test(selection)) {
 		if (!ctx.devices) return { state: 'Unknown' }
 		const matches = ctx.devices.filter((row) => row.slot === Number(selection.slice(4)))
 		if (matches.length > 1 || matches[0]?.state === 'Conflict') return { state: 'Conflict' }
@@ -173,7 +185,12 @@ export function deviceValues(ctx) {
 		lowest_battery_device: lowest?.name ?? '',
 		device_render_errors: live?.filter((r) => r.view === 'stalled').length ?? '',
 	}
-	for (const n of slots) {
+	return { ...values, ...slotValues(ctx, ctx.deviceSlots ?? predefinedSlots) }
+}
+
+export function slotValues(ctx, numbers) {
+	const values = {}
+	for (const n of numbers) {
 		const r = selectDevice(ctx, { device: 'slot' + n })
 		const key = 'device_' + n + '_'
 		values[key + 'id'] = r.deviceId ?? ''
@@ -189,9 +206,9 @@ export function deviceValues(ctx) {
 	return values
 }
 
-export function deviceDefinitions() {
+export function deviceDefinitions(deviceSlots) {
 	return Object.fromEntries(
-		Object.keys(deviceValues({})).map((id) => [
+		Object.keys(deviceValues({ deviceSlots })).map((id) => [
 			id,
 			{ name: id.replaceAll('_', ' ').replace(/^./, (s) => s.toUpperCase()) },
 		]),

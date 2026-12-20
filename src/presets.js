@@ -1,4 +1,4 @@
-import { availableDevices, slots, selectDevice } from './devices.js'
+import { availableDevices, slots, predefinedSlots, selectDevice } from './devices.js'
 import icons from './icons.js'
 import { ALL_CAPABILITIES } from './state.js'
 import { getTimerPresets } from './timer-presets.js'
@@ -1193,7 +1193,7 @@ function deviceSection(devices) {
 			type: 'template',
 			name: 'Stored ID',
 			description:
-				'These buttons follow fixed Companion numbers. Set device_id under Preset variables to monitor any number from 1 to 16, even before registration.',
+				'These buttons follow fixed Companion numbers. Set device_id under Preset variables to monitor any number from 1 to 99, even before registration.',
 			presetId: 'DeviceById',
 			templateVariableName: 'device_id',
 			templateValues: [
@@ -1282,13 +1282,13 @@ function devicePresets(label) {
 		DeviceById: {
 			...layeredDevicePreset('Set device ID', 'devicePanelById', 'id', 'device_id'),
 			notes:
-				'Set device_id under Preset variables to monitor a Companion number (1–16). This does not register a device.',
+				'Set device_id under Preset variables to monitor a Companion number (1–99). This does not register a device.',
 			localVariables: [
-				{ variableType: 'simple', variableName: 'device_id', headline: 'Device ID (1–16)', startupValue: '' },
+				{ variableType: 'simple', variableName: 'device_id', headline: 'Device ID (1–99)', startupValue: '' },
 			],
 		},
 		// Keep the sources of existing linked buttons even when hidden from the picker.
-		...Object.fromEntries(slots.map((n) => ['Device' + n, panel('Device ' + n, 'slot' + n)])),
+		...Object.fromEntries(predefinedSlots.map((n) => ['Device' + n, panel('Device ' + n, 'slot' + n)])),
 		FirstMobile: panel('First mobile device', 'auto'),
 		DisplayCount: preset('Connected displays', 'Displays\n' + variable('connected_displays'), [
 			warning('deviceCount', { kind: 'displays', comparison: '=', threshold: 0 }),

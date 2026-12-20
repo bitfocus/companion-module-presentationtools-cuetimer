@@ -109,7 +109,7 @@ test('only stored slot selectors show the registered number', () => {
 	assert.match(graphic(feedback(ctx, 'devicePanel', { device: 'slot2' })), />#2<.*>85%</s)
 })
 
-test('CueTimer owns all 16 slots, ignoring old connection assignments and row order', () => {
+test('CueTimer owns the 16 predefined slots, ignoring old connection assignments and row order', () => {
 	const third = { ...left, slot: 3, registeredName: 'Stage' }
 	const last = { ...right, slot: 16 }
 	const first = deviceValues(context(last, third))
@@ -259,7 +259,7 @@ test('list changes, late snapshots, silent feeds and disconnects clear readings 
 test('manual device ID follows a future registration without selecting an unrelated device', () => {
 	const monitor = (ctx, id) => feedback(ctx, 'devicePanelById', { id })
 	assert.equal(monitor(context(left), '').text, 'Set device ID')
-	for (const id of [0, 17, '1.5', 'auto', left.deviceId]) assert.equal(monitor(context(left), id).text, 'Use ID 1–16')
+	for (const id of [0, 100, '1.5', 'auto', left.deviceId]) assert.equal(monitor(context(left), id).text, 'Use ID 1–99')
 	assert.match(graphic(monitor({}, '16')), />#16<.*>Unknown</s)
 	assert.match(graphic(monitor(context(left), 16)), />#16<.*>Offline</s)
 	const stored = monitor(context({ ...right, slot: 16 }), ' 16 ')
@@ -378,4 +378,60 @@ test('layered device presets use one selection for all three graphics and clear 
 		const full = graphic(feedback(ctx, preset.feedbacks[0].feedbackId, { [option]: 1 }))
 		assert.equal(fragments.map(body).join(''), body(full))
 	}
+})
+
+test('high slot variables follow the registry even without live rows and clear on removal', () => {
+	const values = {}
+	const catalogs = []
+	const inst = Object.assign(Object.create(CueTimerInstance.prototype), emptyState(), {
+		config: { list: 'A' },
+		snapshot: { list: { id: 'A' } },
+		presets() {},
+		feedbacks() {},
+		checkFeedbacks() {},
+		setVariableDefinitions(defs) {
+			catalogs.push(defs)
+		},
+		setVariableValues(update) {
+			Object.assign(values, update)
+		},
+	})
+	const send = (registeredSlots, rows = []) => inst.applyDevices({ listId: 'A', rows, registeredSlots })
+	inst.variables()
+	const initial = catalogs[0]
+	assert.ok(initial.device_16_status)
+	assert.equal(initial.device_17_status, undefined)
+	send([99, 1, 17])
+	assert.equal(Object.keys(catalogs.at(-1)).length, Object.keys(initial).length + 18)
+	assert.ok(catalogs.at(-1).device_17_name)
+	assert.ok(catalogs.at(-1).device_99_battery)
+	assert.equal(catalogs.at(-1).device_18_name, undefined)
+	assert.equal(values.device_99_status, 'Offline')
+	send([17, 99], [{ ...right, slot: 99 }])
+	assert.equal(values.device_99_name, 'Right')
+	assert.equal(values.device_99_battery, 85)
+	assert.match(graphic(feedback(inst, 'devicePanelById', { id: 99 })), />#99<.*>Right</s)
+	assert.deepEqual(
+		getPresets('cuetimer', [], [], inst.devices)
+			.structure.find((s) => s.id === 'devices')
+			.definitions[1].templateValues.map((v) => v.value),
+		['', '99'],
+	)
+	send([17, 99], [{ ...left, slot: 99 }])
+	assert.equal(values.device_99_name, 'Left')
+	inst.clearDevices()
+	assert.equal(values.device_99_status, 'Unknown')
+	assert.equal(values.device_99_name, '')
+	send(undefined)
+	send([100])
+	inst.applyDevices({ listId: 'B', rows: [], registeredSlots: [35] })
+	assert.equal(catalogs.length, 2)
+	assert.equal(values.device_99_status, 'Offline')
+	send([35])
+	assert.equal(values.device_99_status, '')
+	assert.equal(catalogs.at(-1).device_99_name, undefined)
+	assert.equal(values.device_35_status, 'Offline')
+	send([])
+	assert.deepEqual(catalogs.at(-1), initial)
+	inst.clearDevices()
 })
