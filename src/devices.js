@@ -150,7 +150,8 @@ export function selectDevice(ctx, options) {
 		if (!ctx.devices) return { state: 'Unknown' }
 		const matches = ctx.devices.filter((row) => row.slot === Number(selection.slice(4)))
 		if (matches.length > 1 || matches[0]?.state === 'Conflict') return { state: 'Conflict' }
-		return matches[0] ?? { state: 'Offline' }
+		const pending = ctx.virtualSlots?.find((r) => r.slot === Number(selection.slice(4)))
+		return matches[0] ?? (pending ? { state: 'Virtual', name: pending.name } : { state: 'Offline' })
 	}
 	const deviceId = uuid.test(selection) ? selection.toUpperCase() : ''
 	if (!ctx.devices || (!deviceId && selection !== 'auto')) return { state: 'Unknown', deviceId }
@@ -196,7 +197,7 @@ export function slotValues(ctx, numbers) {
 		values[key + 'id'] = r.deviceId ?? ''
 		values[key + 'name'] = r.state === 'Conflict' ? '' : (r.name ?? '')
 		values[key + 'type'] = r.state === 'Conflict' ? '' : (r.type ?? '')
-		values[key + 'connected'] = r.state === 'Connected' ? 1 : r.state === 'Offline' ? 0 : ''
+		values[key + 'connected'] = r.state === 'Connected' ? 1 : r.state === 'Offline' || r.state === 'Virtual' ? 0 : ''
 		values[key + 'status'] = r.state
 		values[key + 'view'] = views[r.view] ?? ''
 		values[key + 'battery'] = r.battery ?? ''

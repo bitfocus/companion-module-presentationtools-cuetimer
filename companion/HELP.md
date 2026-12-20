@@ -36,7 +36,7 @@ Connections created with module version 2 are converted automatically: the app m
 - **Initialize and start a new EndTime timer** keeps the original button setting. It replaces the timers in the selected list with one running timer that ends at the next occurrence of the entered time (`HH:mm:ss`, or `HH:mm` without seconds) in the list’s time zone. Requires a CueTimer engine with support for this command.
 - To go back to module version 2 afterwards, set Target Port to CueTimer's Companion TCP port again (31601 by default): the conversion replaced it with the LAN port.
 
-## Connected devices
+## Devices
 
 Monitor the cue list selected by this connection. A pinned list stays fixed when someone changes tabs in CueTimer. **Active list** follows the selected tab. Your own Companion connection is excluded. Other Companion connections and individual browser pages count separately.
 
@@ -46,15 +46,17 @@ Each button follows a position on the selected cue list, including unregistered 
 
 To prepare four buttons, drag the preset onto your page four times and set `device_index` under **Preset variables** to 1, 2, 3 and 4. Use **Set index** when no devices are connected.
 
-**Stored ID — two iPads on two buttons**
+**Registered devices**
 
 1. Connect both iPads to the same cue list. Give them recognizable names in the CueTimer app's Settings.
 2. Open **Registered Devices** in desktop **Preferences → Network** or in the CueTimer Cloud account dashboard. Select a connected app and register it in the desired slot.
-3. In **Presets → Connected devices**, drag the buttons from **Stored ID** onto your page. Only connected registrations appear in this group. They show the device name, current view or condition, and charge when available. AC means external power.
+3. In **Presets → Devices**, drag the buttons from **Registered devices** onto your page. Buttons show the device name, current view or condition, and charge when available. AC means external power.
 
 **Set up monitoring before a device connects**
 
-Drag **Set device ID** onto your page. Under **Preset variables**, set `device_id` to the Companion number (1–99), not the app’s installation UUID. This works offline and does not register or renumber a device. The button follows that number when a device connects or is replaced. To change the number on an unlinked button, edit **Local Variables**.
+Choose **Add Device → Virtual device** in CueTimer and enter a unique name, eight-character code or full Device ID. The first unique match takes that number permanently. For multiple matches, choose **Edit** to assign an app. **Presets → Devices → Registered devices** includes offline and virtual slots. Virtual buttons show the reserved number and, on desktop, the pending name when available.
+
+To prepare a button without reserving a number, drag **Set device ID** onto your page. Under **Preset variables**, set `device_id` to the Companion number (1–99), not the app’s installation UUID. This works offline and does not register or renumber a device. The button follows that number when a device connects or is replaced. To change the number on an unlinked button, edit **Local Variables**.
 
 Slots 1–99 belong to the desktop installation or Cloud account. Slot 3 stays slot 3 even when 1 and 2 are empty. Change the name in the app’s Settings. Remove or replace equipment in Registered Devices. Existing numbered buttons follow the slot. Earlier experimental connection assignments are ignored. Register devices once in CueTimer to use these buttons. Direct UUID feedbacks still follow that UUID.
 
@@ -65,14 +67,14 @@ For one button without a slot, add **Device monitor button** as a feedback and p
 **Readings and warnings**
 
 - A connected device can still be covered, inactive or waiting for data. A render warning indicates a reported stall. Software cannot confirm what an audience can see.
-- Device buttons show a device icon beside the current view. A globe indicates a web browser. Only buttons following a fixed **Stored ID** show its number, such as **#3**. **None** means the display is inactive. A dash appears when there is no number or power reading to show. **AC** indicates external power. Names wrap to two lines before being abbreviated.
+- Device buttons show a device icon beside the current view. A globe indicates a web browser. Only buttons following a fixed **Registered devices** show its number, such as **#3**. **None** means the display is inactive. A dash appears when there is no number or power reading to show. **AC** indicates external power. Names wrap to two lines before being abbreviated.
 - The mobile app reports charge and power in Display mode, including Schedule. Control leaves them blank. The presets show amber at 10–20% on battery and red below 10%. External power and unavailable readings suppress low-battery warnings. Use **Device battery level** for a different threshold.
 - For automatic and direct selections, **Unconfirmed** means five seconds without a fresh reading. **Offline** means the device is absent from this list after the engine's reconnect grace period. A closed socket gets five seconds from last contact, a silent device ten. **Any unexpected disconnection** ignores intentional exits and background losses. Dismiss disconnected rows in CueTimer Control.
 - **Unknown** means the monitoring feed is unavailable or the engine has no monitoring support. Engines without registration data can still populate automatic selections if they send monitoring snapshots. Older engines continue to support the timer controls. Monitoring requires a supporting engine and updated CueTimer pages. Persistent selection also requires a supporting mobile app.
 
 **Variables**
 
-Use `$(cuetimer:device_1_name)`, `$(cuetimer:device_1_battery)` or `$(cuetimer:device_1_view)` with your connection label. Variables for slots 1–16 are always defined. For 17–99, only registered numbers get variables, even if the device is offline or on another list. They appear when CueTimer sends the registry and disappear when the registration is removed. Each slot also exposes `id`, `type`, `status`, `connected`, `power` and `render_status`. Battery is a numeric percentage. Missing readings are blank. Connected is 1 for confirmed, 0 for offline and blank otherwise.
+Use `$(cuetimer:device_1_name)`, `$(cuetimer:device_1_battery)` or `$(cuetimer:device_1_view)` with your connection label. Variables for slots 1–16 are always defined. For 17–99, only registered numbers get variables, even if the device is offline or on another list. They appear when CueTimer sends the registry and disappear when the registration is removed. Each slot also exposes `id`, `type`, `status`, `connected`, `power` and `render_status`. Battery is a numeric percentage. Missing readings are blank. Connected is 1 for confirmed, 0 for offline or virtual and blank otherwise.
 
 `connected_devices`, `connected_displays`, `connected_tablets` and `connected_phones` count live connections. Displays include Schedule and other display conditions. `disconnected_devices` counts retained disconnected rows, including intentional exits. `low_battery_devices`, `lowest_battery` and `lowest_battery_device` use known readings on battery. `device_render_errors` counts stalls. Check `device_monitoring_available` for 1 before treating a count as current.
 
