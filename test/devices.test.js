@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { getPresets } from '../src/presets.js'
 import CueTimerInstance from '../src/main.js'
 import { deviceRows, deviceValues, selectDevice, deviceChoices } from '../src/devices.js'
 import { getFeedbackDefinitions } from '../src/feedbacks.js'
@@ -53,8 +54,8 @@ test('device panels keep name, stored number, mode and power separate', () => {
 	const panel = (overrides) => feedback(context({ ...right, ...overrides }), 'devicePanelByIndex', { index: 1 })
 	const control = panel({ status: 'control' })
 	assert.equal(control.text, '')
-	assert.match(graphic(control), />#2<.*>Right<.*>Control</s)
-	assert.doesNotMatch(graphic(control), /85%|>–</)
+	assert.match(graphic(control), />–<.*>Right<.*>Control</s)
+	assert.doesNotMatch(graphic(control), /85%|>#2</)
 	assert.match(graphic(panel({ power: 'external', battery: 0 })), />0% AC</)
 	assert.match(graphic(panel({ battery: 0 })), />0%</)
 	assert.doesNotMatch(graphic(panel({ slot: undefined })), />#2</)
@@ -72,9 +73,40 @@ test('device panels keep name, stored number, mode and power separate', () => {
 	assert.match(solo, /x="4" y="11"[^>]*>95% AC</)
 	assert.match(solo, /x="4" y="26"[^>]*>Mortens<.*x="4" y="38"[^>]*>phone</)
 	assert.match(graphic(panel({ slot: undefined, status: 'control' })), />–</)
-	assert.match(graphic(panel({ slot: 16, battery: 100 })), />#16<.*>100%</s)
+	assert.match(
+		graphic(feedback(context({ ...right, slot: 16, battery: 100 }), 'devicePanelById', { id: 16 })),
+		/>#16<.*>100%</s,
+	)
 	assert.match(graphic(panel({ name: '<A&B>' })), /&lt;A&amp;B&gt;/)
 	assert.match(graphic(panel({ name: 'W'.repeat(50) })), /…</)
+})
+
+test('device icons follow the reported kind independently of the view', () => {
+	for (const [kind, shape] of [
+		['phone', /width="7" height="12"/],
+		['tablet', /width="14" height="10"/],
+		['browser', /<ellipse/],
+	]) {
+		for (const [status, label] of [
+			['timer', 'Display'],
+			['control', 'Control'],
+		]) {
+			const svg = graphic(feedback(context({ ...right, kind, status }), 'devicePanelByIndex', { index: 1 }))
+			assert.match(svg, shape)
+			assert.ok(svg.includes('>' + label + '<'))
+			assert.doesNotMatch(svg, />#2</)
+		}
+	}
+})
+
+test('only stored slot selectors show the registered number', () => {
+	const ctx = context(right)
+	for (const device of ['auto', right.deviceId]) {
+		const svg = graphic(feedback(ctx, 'devicePanel', { device }))
+		assert.match(svg, />85%<.*>Right</s)
+		assert.doesNotMatch(svg, />#2</)
+	}
+	assert.match(graphic(feedback(ctx, 'devicePanel', { device: 'slot2' })), />#2<.*>85%</s)
 })
 
 test('CueTimer owns all 16 slots, ignoring old connection assignments and row order', () => {
@@ -297,6 +329,48 @@ test('available positions compact independently of stored numbers and include br
 	assert.equal(at(after, 3).text, 'Index 3\nEmpty')
 	assert.equal(at({}, 3).text, 'Index 3\nUnknown')
 	assert.equal(at(before, '').text, 'Set index')
-	assert.deepEqual(at(after, 1), feedback(after, 'devicePanelById', { id: 2 }))
+	assert.doesNotMatch(graphic(at(after, 1)), />#2</)
+	assert.match(graphic(feedback(after, 'devicePanelById', { id: 2 })), />#2<.*>Right</s)
 	assert.match(graphic(at(before, 1)), /#ff797b/)
+})
+
+test('layered device presets use one selection for all three graphics and clear stale layers', () => {
+	const { presets } = getPresets('cuetimer')
+	for (const [id, option] of [
+		['DeviceById', 'id'],
+		['DeviceByIndex', 'index'],
+	]) {
+		const preset = presets[id]
+		assert.equal(preset.type, 'layered')
+		assert.equal(preset.canvas?.decoration ?? 'default', 'default')
+		const images = preset.elements.filter((e) => e.type === 'image')
+		assert.deepEqual(
+			images.map((e) => e.valign),
+			['top', 'center', 'bottom'],
+		)
+		const ctx = context(left)
+		const fragments = preset.feedbacks.map(({ feedbackId, options, styleOverrides }, i) => {
+			assert.deepEqual(options[option], { isExpression: true, value: '$(local:device_' + option + ')' })
+			assert.equal(options.layer, images[i].valign)
+			assert.equal(images[i].fillMode, 'fit')
+			assert.deepEqual(styleOverrides[0], {
+				elementId: images[i].id,
+				elementProperty: 'base64Image',
+				override: 'png64',
+			})
+			const resolved = { ...options, [option]: 1 }
+			const empty = feedback(context(), feedbackId, resolved)
+			if (option === 'index') {
+				assert.equal(empty.png64, undefined)
+				assert.equal(empty.text, 'Index 1\nEmpty')
+			} else if (i === 2) assert.match(graphic(empty), />Offline</)
+			return graphic(feedback(ctx, feedbackId, resolved))
+		})
+		assert.match(fragments[0], />9%</)
+		assert.match(fragments[1], />Left</)
+		assert.match(fragments[2], />Display</)
+		const body = (svg) => svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>'))
+		const full = graphic(feedback(ctx, preset.feedbacks[0].feedbackId, { [option]: 1 }))
+		assert.equal(fragments.map(body).join(''), body(full))
+	}
 })
