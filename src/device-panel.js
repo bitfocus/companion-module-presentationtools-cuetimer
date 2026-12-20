@@ -1,10 +1,18 @@
 import { lowBattery, views } from './devices.js'
 
-const icons = {
-	display: 'M4 46h13v8H4z M10.5 54v2 M7 56h7',
-	control: 'M5 45v10 M10 45v10 M15 45v10 M3.5 48h3 M8.5 52h3 M13.5 48h3',
-	none: 'M16 50a5.5 5.5 0 1 1-11 0a5.5 5.5 0 1 1 11 0 M7 54l7-8',
-	warning: 'M10 44l7 12H3z M10 48v3 M10 53.5v.1',
+const deviceIcons = {
+	phone: '<rect x="7.5" y="43.5" width="7" height="12" rx="1.5"/><path d="M10 53.5h2"/>',
+	tablet: '<rect x="4" y="44.5" width="14" height="10" rx="1.5"/><path d="M16 49v1"/>',
+	browser: '<circle cx="11" cy="49.5" r="6"/><ellipse cx="11" cy="49.5" rx="2.7" ry="6"/><path d="M5 49.5h12"/>',
+	companion:
+		'<rect x="5" y="44" width="4" height="4"/><rect x="13" y="44" width="4" height="4"/><rect x="5" y="51" width="4" height="4"/><rect x="13" y="51" width="4" height="4"/>',
+}
+
+function deviceIcon(row) {
+	if (Object.hasOwn(deviceIcons, row.kind)) return deviceIcons[row.kind]
+	if (row.state === 'Offline' || row.state === 'Conflict' || row.view === 'stalled')
+		return '<path d="M11 43l7 12H4z M11 47v3 M11 52.5v.1"/>'
+	return '<path d="M8 47a3 3 0 1 1 4 2.8q-1 .4-1 1.7 M11 54v.1"/>'
 }
 
 function header(row, slot, accent) {
@@ -83,14 +91,6 @@ function nameGraphic(name) {
 	return line(first.trimEnd(), 26, 9) + line(second.trimEnd() + '…', 38, 9)
 }
 
-const modeColors = { display: '#52e4bd', control: '#8abeff', none: '#b4bdd0' }
-
-function modeIcon(row) {
-	if (row.state === 'Conflict' || row.state === 'Offline' || row.view === 'stalled') return 'warning'
-	if (row.view === 'timer' || row.view === 'schedule') return 'display'
-	return row.view === 'control' ? 'control' : 'none'
-}
-
 function modeLabel(row) {
 	if (row.state === 'Conflict') return 'ID conflict'
 	if (row.state !== 'Connected') return row.state
@@ -99,27 +99,34 @@ function modeLabel(row) {
 	return views[row.view] || 'Unknown'
 }
 
-function accentColor(row, icon) {
-	if (icon === 'warning' || lowBattery(row, 9)) return '#ff797b'
+function accentColor(row) {
+	if (row.state === 'Conflict' || row.state === 'Offline' || row.view === 'stalled' || lowBattery(row, 9))
+		return '#ff797b'
 	if (lowBattery(row)) return '#ffcc61'
-	return modeColors[icon]
+	if (row.view === 'timer' || row.view === 'schedule') return '#52e4bd'
+	return row.view === 'control' ? '#8abeff' : '#b4bdd0'
 }
 
-export function devicePanel(row, selection) {
-	const slot = row.slot ?? (selection?.startsWith('slot') ? Number(selection.slice(4)) : undefined)
-	const icon = modeIcon(row)
-	const accent = accentColor(row, icon)
+export function devicePanel(row, selection, layer = 'full') {
+	// Only a fixed slot selector follows a stored number, even if the current row is registered.
+	const slot = /^slot([1-9]|1[0-6])$/.test(selection) ? Number(selection.slice(4)) : undefined
+	const accent = accentColor(row)
 	const label = modeLabel(row)
 	const labelSize = Math.min(11, Math.floor(84 / label.length))
 	const name = row.name?.trim() || row.deviceId?.slice(0, 8) || (slot ? 'Device ' + slot : 'Device')
+	// Transparent layers share the original viewBox so they coincide with the
+	// full panel when the top bar is present. Companion aligns each independently.
+	const full = layer === 'full'
+	const parts = []
+	if (full || layer === 'top') parts.push(header(row.state === 'Connected' ? row : {}, slot, accent))
+	if (full || layer === 'center') parts.push(nameGraphic(name))
+	if (full || layer === 'bottom') {
+		parts.push(`<rect y="41" width="72" height="17" fill="#101721"/>
+		<g stroke="${accent}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" fill="none">${deviceIcon(row)}</g>
+		<text x="45" y="53" text-anchor="middle" font-size="${labelSize}">${label}</text>`)
+	}
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="288" height="232" viewBox="0 0 72 58"
-		font-family="Arial, sans-serif" font-weight="bold" font-size="10" fill="${accent}">
-		${header(row.state === 'Connected' ? row : {}, slot, accent)}
-		${nameGraphic(name)}
-		<rect y="41" width="72" height="17" fill="#101721"/>
-		<path d="${icons[icon]}" stroke="${accent}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-		<text x="45" y="53" text-anchor="middle" font-size="${labelSize}">${label}</text>
-	</svg>`
+		font-family="Arial, sans-serif" font-weight="bold" font-size="10" fill="${accent}">${parts.join('')}</svg>`
 	return {
 		text: '',
 		color: 0xffffff,

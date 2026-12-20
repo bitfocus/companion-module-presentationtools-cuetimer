@@ -15,6 +15,13 @@ const amber = 0x975600
 const green = 0x096445
 const neutral = 0x283848
 
+const panelLayer = dropdown('layer', 'Button layer', [
+	{ id: 'full', label: 'Full button' },
+	{ id: 'top', label: 'Number and power' },
+	{ id: 'center', label: 'Device name' },
+	{ id: 'bottom', label: 'Device type and view' },
+])
+
 const comparison = dropdown(
 	'comparison',
 	'Comparison',
@@ -128,7 +135,7 @@ export function deviceFeedbacks(ctx) {
 		devicePanelByIndex: {
 			type: 'advanced',
 			name: 'Available device by index',
-			options: [{ type: 'textinput', id: 'index', label: 'Device index (starting at 1)', default: '1' }],
+			options: [{ type: 'textinput', id: 'index', label: 'Device index (starting at 1)', default: '1' }, panelLayer],
 			affectedProperties: ['text', 'bgcolor', 'color', 'png64'],
 			callback: ({ options }) => {
 				const index = Number(options.index)
@@ -140,20 +147,20 @@ export function deviceFeedbacks(ctx) {
 						bgcolor: neutral,
 						color: 0xffffff,
 					}
-				return panel(row)
+				return panel(row, undefined, options.layer)
 			},
 		},
 		devicePanelById: {
 			type: 'advanced',
 			name: 'Device monitor by ID',
-			options: [{ type: 'textinput', id: 'id', label: 'Companion number (1–16)', default: '' }],
+			options: [{ type: 'textinput', id: 'id', label: 'Companion number (1–16)', default: '' }, panelLayer],
 			affectedProperties: ['text', 'bgcolor', 'color', 'png64'],
 			callback: ({ options }) => {
 				const id = String(options.id ?? '').trim()
 				if (!/^([1-9]|1[0-6])$/.test(id))
 					return { text: id ? 'Use ID 1–16' : 'Set device ID', bgcolor: neutral, color: 0xffffff }
 				const device = 'slot' + id
-				return panel(selected({ device }), device)
+				return panel(selected({ device }), device, options.layer)
 			},
 		},
 		devicePanel: {

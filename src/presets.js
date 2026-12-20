@@ -1205,6 +1205,53 @@ function deviceSection(devices) {
 	return { id: 'devices', name: 'Connected devices', definitions }
 }
 
+function layeredDevicePreset(name, feedbackId, option, variable) {
+	const layers = ['top', 'center', 'bottom']
+	const bounds = { x: 0, y: 0, width: 100, height: 100 }
+	return {
+		type: 'layered',
+		name,
+		steps: [{ down: [], up: [] }],
+		elements: [
+			{ type: 'box', id: 'background', ...bounds, color: 0x283848 },
+			...layers.map((layer) => ({
+				type: 'image',
+				id: layer,
+				...bounds,
+				base64Image: null,
+				fillMode: 'fit',
+				halign: 'center',
+				valign: layer,
+			})),
+			{
+				type: 'text',
+				id: 'placeholder',
+				...bounds,
+				text: name,
+				color: 0xffffff,
+				fontsize: 45,
+				fontsizeAllowShrink: true,
+				halign: 'center',
+				valign: 'center',
+			},
+		],
+		feedbacks: layers.map((layer) => ({
+			feedbackId,
+			options: { [option]: { isExpression: true, value: '$(local:' + variable + ')' }, layer },
+			styleOverrides: [
+				{ elementId: layer, elementProperty: 'base64Image', override: 'png64' },
+				// Only one feedback owns the empty, unknown and setup messages.
+				...(layer === 'center'
+					? [
+							{ elementId: 'placeholder', elementProperty: 'text', override: 'text' },
+							{ elementId: 'background', elementProperty: 'color', override: 'bgcolor' },
+						]
+					: []),
+			],
+		})),
+	}
+}
+
 function devicePresets(label) {
 	const preset = (name, text, feedbacks) => ({
 		type: 'simple',
@@ -1225,12 +1272,7 @@ function devicePresets(label) {
 	const variable = (id) => '$(' + label + ':' + id + ')'
 	return {
 		DeviceByIndex: {
-			...preset('Set index', 'Set index', [
-				{
-					feedbackId: 'devicePanelByIndex',
-					options: { index: { isExpression: true, value: '$(local:device_index)' } },
-				},
-			]),
+			...layeredDevicePreset('Set index', 'devicePanelByIndex', 'index', 'device_index'),
 			notes:
 				'Set device_index under Preset variables to follow a position in the current list of connected devices, starting at 1.',
 			localVariables: [
@@ -1238,9 +1280,7 @@ function devicePresets(label) {
 			],
 		},
 		DeviceById: {
-			...preset('Set device ID', 'Set device ID', [
-				{ feedbackId: 'devicePanelById', options: { id: { isExpression: true, value: '$(local:device_id)' } } },
-			]),
+			...layeredDevicePreset('Set device ID', 'devicePanelById', 'id', 'device_id'),
 			notes:
 				'Set device_id under Preset variables to monitor a Companion number (1–16). This does not register a device.',
 			localVariables: [
