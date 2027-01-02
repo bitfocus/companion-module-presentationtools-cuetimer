@@ -114,7 +114,7 @@ export function deviceRows(snapshot, elapsed = 0) {
 			unexpected: state === 'Offline' && !raw.backgrounded && !raw.backToLists,
 		}
 		result.push(row)
-		if (deviceId && state !== 'Offline') {
+		if (deviceId && current) {
 			const previous = byId.get(deviceId)
 			if (previous) {
 				for (const conflict of [previous, row])
@@ -123,14 +123,20 @@ export function deviceRows(snapshot, elapsed = 0) {
 			byId.set(deviceId, row)
 		}
 	}
-	// A retired duplicate cannot keep an alarm active after resolution.
-	return result
-		.filter((r) => r.state !== 'Offline' || !byId.has(r.deviceId))
-		.sort((a, b) => {
-			const left = a.deviceId || a.id
-			const right = b.deviceId || b.id
-			return left < right ? -1 : left > right ? 1 : 0
-		})
+	// Match the engine between snapshots. Only fresh rows can identify an installation.
+	// Drop a stale duplicate before clearing its ID so it cannot keep an alarm active.
+	const rows = result.filter((row) => {
+		if (row.state !== 'Offline' && row.state !== 'Unconfirmed') return true
+		if (byId.has(row.deviceId)) return false
+		row.deviceId = ''
+		row.name = ''
+		return true
+	})
+	return rows.sort((a, b) => {
+		const left = a.deviceId || a.id
+		const right = b.deviceId || b.id
+		return left < right ? -1 : left > right ? 1 : 0
+	})
 }
 
 // Preserve the same deterministic order as automatic selection, without reserving

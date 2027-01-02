@@ -163,6 +163,49 @@ test('dynamic filters use live rows in ID order and never infer type from the na
 	assert.equal(feedback(ctx, 'deviceView', { device: 'slot1', view: 'timer' }), true)
 })
 
+test('a slot and a direct UUID go offline together while automatic selection waits for the engine', () => {
+	for (const [ageMs, fixed, automatic] of [
+		[4999, 'Connected', 'Connected'],
+		[5000, 'Offline', 'Unconfirmed'],
+		[9999, 'Offline', 'Unconfirmed'],
+		[10000, 'Offline', 'Offline'],
+	]) {
+		const ctx = context({ ...left, ageMs })
+		for (const device of ['slot1', left.deviceId]) {
+			assert.equal(feedback(ctx, 'deviceStatus', { device, state: fixed }), true)
+			assert.equal(feedback(ctx, 'deviceBattery', { device }), ageMs < 5000)
+		}
+		assert.equal(selectDevice(ctx, { device: 'auto' }).state, automatic)
+		assert.equal(ctx.deviceChoices.length, ageMs < 5000 ? 1 : 0)
+		assert.equal(feedback(ctx, 'anyDisconnected'), ageMs >= 10000)
+	}
+	const refreshed = context({ ...left, id: 'old', ageMs: 5000 }, left)
+	assert.equal(selectDevice(refreshed, { device: left.deviceId }).state, 'Connected')
+	assert.equal(deviceValues(refreshed).connected_devices, 1)
+})
+
+test('mobile recognition and battery sharing are independent in Display and Control', () => {
+	for (const remember of [true, false]) {
+		for (const share of [true, false]) {
+			for (const status of ['timer', 'schedule', 'control']) {
+				const ctx = context({
+					...left,
+					status,
+					deviceId: remember ? left.deviceId : undefined,
+					power: share ? 'battery' : 'unknown',
+					battery: share ? 9 : null,
+				})
+				const reading = share && status !== 'control'
+				assert.equal(feedback(ctx, 'deviceConnected'), true)
+				assert.equal(feedback(ctx, 'deviceConnected', { device: 'slot1' }), remember)
+				assert.equal(ctx.deviceChoices.length, remember ? 1 : 0)
+				assert.equal(feedback(ctx, 'anyLowBattery'), reading)
+				assert.equal(deviceValues(ctx).device_1_battery, remember && reading ? 9 : '')
+			}
+		}
+	}
+})
+
 test('no live power or warnings in Control, while stale, or on conflicting IDs', () => {
 	for (const [change, state] of [
 		[{ status: 'control' }, 'Connected'],
@@ -238,8 +281,10 @@ test('list changes, late snapshots, silent feeds and disconnects clear readings 
 	assert.equal(updates.device_1_battery, 9)
 	t.mock.timers.tick(1000)
 	assert.equal(updates.device_1_status, 'Offline')
+	assert.equal(feedback(inst, 'deviceStatus', { device: left.deviceId, state: 'Offline' }), true)
 	t.mock.timers.tick(4000)
 	assert.equal(updates.device_1_status, 'Unknown')
+	assert.equal(feedback(inst, 'deviceStatus', { device: left.deviceId, state: 'Unknown' }), true)
 	assert.equal(updates.connected_devices, '')
 	assert.equal(feedback(inst, 'deviceCount'), false)
 	inst.applyDevices({ listId: 'A', rows: [left] })
