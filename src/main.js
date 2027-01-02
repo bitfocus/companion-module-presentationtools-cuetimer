@@ -1,10 +1,12 @@
+import { deviceRows, deviceValues, deviceChoices, predefinedSlots, variableSlots, slotValues } from './devices.js'
+import { deviceFeedbackIds } from './device-feedbacks.js'
 import { InstanceBase, InstanceStatus } from '@companion-module/base'
 import { getActionDefinitions } from './actions.js'
 import { DEFAULT_CLOUD_URL, cloudUrl, getConfigFields } from './config.js'
 import { CueTimerConnection } from './connection.js'
 import { buildEngineCommand, isPlaceholderList } from './engine-commands.js'
 import { getFeedbackDefinitions } from './feedbacks.js'
-import { getPresets } from './presets.js'
+import { devicePresetKey, getPresets } from './presets.js'
 import { getTimerPresetCatalog } from './timer-presets.js'
 import { capabilitiesForConfig, capabilitiesForMode, emptyState, mapState } from './state.js'
 import { resolveAppTarget } from './target.js'
@@ -59,6 +61,13 @@ export default class CueTimerInstance extends InstanceBase {
 		this.log('debug', 'configUpdated')
 		const previousTarget = this.config?.mode !== 'cloud' ? resolveAppTarget(this.config).base : undefined
 		this.config = config
+		clearTimeout(this.deviceTimer)
+		this.devices = null
+		this.registeredSlots = []
+		this.virtualSlots = []
+		this.registryUnknown = false
+		this.updateDeviceSlots(predefinedSlots)
+		this.deviceChoices = []
 		const nextTarget = config.mode !== 'cloud' ? resolveAppTarget(config).base : undefined
 		if (!nextTarget || nextTarget !== previousTarget) this.updateConfigLists([])
 
@@ -74,7 +83,8 @@ export default class CueTimerInstance extends InstanceBase {
 		this.feedbacks()
 		this.presets()
 		this.variables()
-		this.setVariableValues(blankVariableValues())
+		this.setVariableValues({ ...blankVariableValues(), ...deviceValues(this) })
+		this.checkFeedbacks(...deviceFeedbackIds)
 
 		this.connect()
 	}
@@ -121,6 +131,9 @@ export default class CueTimerInstance extends InstanceBase {
 			if (connection !== this.connection) return
 			this.applyConnectResponse(data)
 		})
+		connection.on('devices', (data) => {
+			if (connection === this.connection) this.applyDevices(data)
+		})
 		connection.on('state', (snapshot) => {
 			if (connection !== this.connection) return
 			try {
@@ -141,6 +154,7 @@ export default class CueTimerInstance extends InstanceBase {
 
 	/** After a disconnect the feedbacks and variables must not keep showing the last live data */
 	resetLiveState() {
+		this.clearDevices()
 		if (!this.snapshot) return
 		const values = blankVariableValues()
 		for (let i = 0; i < this.lists.length; i++) {
@@ -216,6 +230,84 @@ export default class CueTimerInstance extends InstanceBase {
 		this.reportStatus(InstanceStatus.Ok)
 	}
 
+	// Device snapshots are separate from timer ticks. Never use a late
+	// packet on another list or treat a silent stream as zero devices.
+	applyDevices(data) {
+		const pinned = this.config.mode === 'cloud' ? this.config.listId?.trim() : this.config.list
+		if (pinned && !isPlaceholderList(pinned) && data?.listId !== pinned) return
+		if (!data?.listId || data.listId !== this.snapshot?.list?.id) return
+		clearTimeout(this.deviceTimer)
+		const received = Date.now()
+		const refresh = () => {
+			const elapsed = Math.max(0, Date.now() - received)
+			const rows = elapsed < 5000 ? deviceRows(data, elapsed) : null
+			this.publishDevices(rows, data.registeredSlots, data.virtualSlots)
+			if (!rows) return
+			let next = 5000 - elapsed
+			for (const row of data.rows) {
+				if (row.disconnected) continue
+				const age = row.ageMs + elapsed
+				if (age < 10000) next = Math.min(next, (age < 5000 ? 5000 : 10000) - age)
+			}
+			this.deviceTimer = setTimeout(refresh, Math.max(1, next))
+			this.deviceTimer.unref()
+		}
+		refresh()
+	}
+
+	clearDevices() {
+		clearTimeout(this.deviceTimer)
+		if (this.devices) this.publishDevices(null)
+	}
+
+	updateDeviceSlots(nextSlots) {
+		const previousSlots = this.deviceSlots ?? predefinedSlots
+		if (previousSlots.join() === nextSlots.join()) return false
+		// Clear values before withdrawing definitions, including on a target change.
+		const removed = previousSlots.filter((n) => !nextSlots.includes(n))
+		if (removed.length) {
+			const cleared = slotValues({}, removed)
+			for (const key of Object.keys(cleared)) cleared[key] = ''
+			this.setVariableValues(cleared)
+		}
+		this.deviceSlots = nextSlots
+		return true
+	}
+
+	publishDevices(rows, registeredSlots, virtualSlots) {
+		// A missing registry (legacy engine or temporary loss) is not a removal.
+		const nextSlots = rows && variableSlots(registeredSlots)
+		const registryUnknown = !!rows && !nextSlots
+		// Keep the last known numbers in the presets while only the registry is missing.
+		const numbers = nextSlots ? registeredSlots : registryUnknown ? (this.registeredSlots ?? []) : []
+		const virtual = registryUnknown
+			? (this.virtualSlots ?? [])
+			: Array.isArray(virtualSlots) && virtualSlots.length <= 99
+				? virtualSlots
+						.filter((r) => numbers.includes(r?.slot))
+						.map(({ slot, name }) => ({ slot, name: typeof name === 'string' ? name.slice(0, 120) : '' }))
+				: []
+		if (nextSlots && this.updateDeviceSlots(nextSlots)) this.variables()
+		else if (
+			JSON.stringify([this.devices, this.registeredSlots, this.virtualSlots, !!this.registryUnknown]) ===
+			JSON.stringify([rows, numbers, virtual, registryUnknown])
+		)
+			return
+		const previousDeviceKey = devicePresetKey(this.devices, this.registeredSlots, this.virtualSlots)
+		this.devices = rows
+		this.registeredSlots = numbers
+		this.virtualSlots = virtual
+		this.registryUnknown = registryUnknown
+		if (previousDeviceKey !== devicePresetKey(rows, numbers, virtual)) this.presets()
+		const choices = deviceChoices(rows)
+		if (JSON.stringify(choices) !== JSON.stringify(this.deviceChoices ?? [])) {
+			this.deviceChoices = choices
+			this.feedbacks()
+		}
+		this.setVariableValues(deviceValues(this))
+		this.checkFeedbacks(...deviceFeedbackIds)
+	}
+
 	applyState(snapshot) {
 		const mapped = mapState(snapshot, { timeZone: this.config?.timeZone })
 		const listsChanged = JSON.stringify(mapped.lists) !== JSON.stringify(this.lists)
@@ -224,6 +316,7 @@ export default class CueTimerInstance extends InstanceBase {
 			this.snapshot?.list?.id !== snapshot.list?.id ||
 			JSON.stringify(getTimerPresetCatalog(this.snapshot?.timers)) !==
 				JSON.stringify(getTimerPresetCatalog(snapshot.timers))
+		if (this.snapshot?.list?.id !== snapshot.list?.id) this.clearDevices()
 		this.snapshot = snapshot
 		this.lists = mapped.lists
 		this.timers = mapped.timers
@@ -369,11 +462,19 @@ export default class CueTimerInstance extends InstanceBase {
 	}
 
 	presets() {
-		const { structure, presets } = getPresets(this.label, this.capabilities, this.snapshot?.timers)
+		const { structure, presets } = getPresets(
+			this.label,
+			this.capabilities,
+			this.snapshot?.timers,
+			this.devices,
+			this.registeredSlots,
+			this.virtualSlots,
+		)
 		this.setPresetDefinitions(structure, presets)
 	}
 
 	async destroy() {
+		clearTimeout(this.deviceTimer)
 		this.connection?.destroy()
 		this.connection = null
 		this.log('debug', `destroy ${this.id}`)

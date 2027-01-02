@@ -1,3 +1,4 @@
+import { availableDevices, slots, predefinedSlots, selectDevice } from './devices.js'
 import icons from './icons.js'
 import { ALL_CAPABILITIES } from './state.js'
 import { getTimerPresets } from './timer-presets.js'
@@ -6,8 +7,16 @@ import { getTimerPresets } from './timer-presets.js'
  * @param instanceLabel the connection label, for variable references in preset text
  * @param capabilities what the connected CueTimer offers; presets needing more are left out
  * @param timers timers from the current snapshot, in cue-list order
+ * @param devices normalized rows for the selected cue list
  */
-export function getPresets(instanceLabel, capabilities = ALL_CAPABILITIES, timers = []) {
+export function getPresets(
+	instanceLabel,
+	capabilities = ALL_CAPABILITIES,
+	timers = [],
+	devices = null,
+	registeredSlots = [],
+	virtualSlots = [],
+) {
 	// API 2.x: presets are declared per section; a section's preset ids are the keys of its presets object
 	const sections = [
 		{
@@ -1036,12 +1045,15 @@ export function getPresets(instanceLabel, capabilities = ALL_CAPABILITIES, timer
 	const structure = available.map(({ id, name, presets }) => ({ id, name, definitions: Object.keys(presets) }))
 	const timerPresets = ['start', 'cue'].map((mode) => getTimerPresets(timers, mode))
 	structure.splice(1, 0, ...timerPresets.map(({ section }) => section))
+	const monitors = devicePresets(instanceLabel)
+	structure.push(deviceSection(devices, registeredSlots, virtualSlots))
 	return {
 		structure,
 		presets: Object.assign(
 			{},
 			...available.map((section) => section.presets),
 			...timerPresets.map(({ presets }) => presets),
+			monitors,
 		),
 	}
 }
@@ -1156,4 +1168,156 @@ function listPresets(instanceLabel) {
 	}
 
 	return presets
+}
+
+// Older engines only provide live matches. Keep the preset value stable through assignment.
+function storedDevices(devices, registeredSlots = [], virtualSlots = []) {
+	return slots
+		.filter(
+			(n) => registeredSlots.includes(n) || selectDevice({ devices }, { device: 'slot' + n }).state === 'Connected',
+		)
+		.map((n) => {
+			const pending = virtualSlots.find((r) => r.slot === n)
+			return { name: pending ? (pending.name || 'Device ' + n) + ' · Virtual #' + n : 'Device ' + n, value: String(n) }
+		})
+}
+
+export function devicePresetKey(devices, registeredSlots, virtualSlots) {
+	return JSON.stringify([availableDevices(devices).length, storedDevices(devices, registeredSlots, virtualSlots)])
+}
+
+function deviceSection(devices, registeredSlots, virtualSlots) {
+	const positions = availableDevices(devices).map((_, i) => ({
+		name: 'Available device ' + (i + 1),
+		value: String(i + 1),
+	}))
+	const definitions = [
+		{
+			id: 'available-devices',
+			type: 'template',
+			name: 'Available devices',
+			description:
+				'Buttons follow positions on this cue list. When a device leaves, the following devices move up. Edit device_index under Preset variables to prepare more buttons.',
+			presetId: 'DeviceByIndex',
+			templateVariableName: 'device_index',
+			templateValues: positions.length ? positions : [{ name: 'Set index', value: '' }],
+		},
+		{
+			id: 'device-manual-id',
+			type: 'template',
+			name: 'Registered devices',
+			description:
+				'These buttons follow fixed Companion numbers. Set device_id under Preset variables to monitor any number from 1 to 99, even before registration.',
+			presetId: 'DeviceById',
+			templateVariableName: 'device_id',
+			templateValues: [{ name: 'Set device ID', value: '' }, ...storedDevices(devices, registeredSlots, virtualSlots)],
+		},
+	]
+	return { id: 'devices', name: 'Devices', definitions }
+}
+
+function layeredDevicePreset(name, feedbackId, option, variable) {
+	const layers = ['top', 'center', 'bottom']
+	const bounds = { x: 0, y: 0, width: 100, height: 100 }
+	return {
+		type: 'layered',
+		name,
+		steps: [{ down: [], up: [] }],
+		elements: [
+			{ type: 'box', id: 'background', ...bounds, color: 0x283848 },
+			...layers.map((layer) => ({
+				type: 'image',
+				id: layer,
+				...bounds,
+				base64Image: null,
+				fillMode: 'fit',
+				halign: 'center',
+				valign: layer,
+			})),
+			{
+				type: 'text',
+				id: 'placeholder',
+				...bounds,
+				text: name,
+				color: 0xffffff,
+				fontsize: 45,
+				fontsizeAllowShrink: true,
+				halign: 'center',
+				valign: 'center',
+			},
+		],
+		feedbacks: layers.map((layer) => ({
+			feedbackId,
+			options: { [option]: { isExpression: true, value: '$(local:' + variable + ')' }, layer },
+			styleOverrides: [
+				{ elementId: layer, elementProperty: 'base64Image', override: 'png64' },
+				// Only one feedback owns the empty, unknown and setup messages.
+				...(layer === 'center'
+					? [
+							{ elementId: 'placeholder', elementProperty: 'text', override: 'text' },
+							{ elementId: 'background', elementProperty: 'color', override: 'bgcolor' },
+						]
+					: []),
+			],
+		})),
+	}
+}
+
+function devicePresets(label) {
+	const preset = (name, text, feedbacks) => ({
+		type: 'simple',
+		name,
+		style: { text, color: 0xffffff, bgcolor: 0x283848, size: 'auto', alignment: 'center:center' },
+		steps: [{ down: [], up: [] }],
+		feedbacks,
+	})
+	const panel = (name, device) =>
+		preset(name, name, [
+			{ feedbackId: 'devicePanel', options: { device, deviceType: 'mobile', deviceView: 'any', deviceIndex: 1 } },
+		])
+	const warning = (feedbackId, options = {}, bgcolor = 0xb62832) => ({
+		feedbackId,
+		options,
+		style: { bgcolor, color: 0xffffff },
+	})
+	const variable = (id) => '$(' + label + ':' + id + ')'
+	return {
+		DeviceByIndex: {
+			...layeredDevicePreset('Set index', 'devicePanelByIndex', 'index', 'device_index'),
+			notes:
+				'Set device_index under Preset variables to follow a position in the current list of connected devices, starting at 1.',
+			localVariables: [
+				{ variableType: 'simple', variableName: 'device_index', headline: 'Device index', startupValue: '' },
+			],
+		},
+		DeviceById: {
+			...layeredDevicePreset('Set device ID', 'devicePanelById', 'id', 'device_id'),
+			notes:
+				'Set device_id under Preset variables to monitor a Companion number (1–99). This does not register a device.',
+			localVariables: [
+				{ variableType: 'simple', variableName: 'device_id', headline: 'Device ID (1–99)', startupValue: '' },
+			],
+		},
+		// Keep the sources of existing linked buttons even when hidden from the picker.
+		...Object.fromEntries(predefinedSlots.map((n) => ['Device' + n, panel('Device ' + n, 'slot' + n)])),
+		FirstMobile: panel('First mobile device', 'auto'),
+		DisplayCount: preset('Connected displays', 'Displays\n' + variable('connected_displays'), [
+			warning('deviceCount', { kind: 'displays', comparison: '=', threshold: 0 }),
+		]),
+		LowestBattery: preset(
+			'Lowest charge on battery',
+			'Lowest %\n' + variable('lowest_battery') + '\n' + variable('lowest_battery_device'),
+			[warning('anyLowBattery', { threshold: 20 }, 0x975600), warning('anyLowBattery', { threshold: 9 })],
+		),
+		DeviceWarnings: preset(
+			'Device warnings',
+			'Offline ' +
+				variable('disconnected_devices') +
+				'\nStalled ' +
+				variable('device_render_errors') +
+				'\nLow ' +
+				variable('low_battery_devices'),
+			[warning('anyLowBattery', { threshold: 20 }, 0x975600), warning('anyDisconnected'), warning('anyRenderError')],
+		),
+	}
 }
